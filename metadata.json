@@ -1,0 +1,8 @@
+{
+  "name": "低多邊形霓虹街景建模參考",
+  "description": "專為 3D 建模拆解打造的低多邊形獨立遊戲風格夜景街道場景，提供塊體比例、發光分佈、白模檢視與多機位透視參考。",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
