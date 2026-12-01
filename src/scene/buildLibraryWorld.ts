@@ -9,6 +9,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import type { PedestrianRig } from './geometryBuilders';
 import { addGroundReflectionBand } from './neonSceneHelpers';
 
 const CEILING_Y = 7.4; // Accommodates ~2-story tall bookshelves (6.4m)
@@ -396,6 +397,73 @@ export function buildLibraryWorld(
   reader.position.set(0.15, 0.015, -4.5);
   propsGroup.add(reader);
 
+  // Seated reader at the second reading table, hips on the chair seat
+  const seatedReader = createScalePedestrian(mats, false);
+  const seatX = 2.5 - (1.65 * 0.5 + 0.34);
+  const seatZ = 4.2;
+  seatedReader.position.set(seatX, 0.44 - 1.24 * 0.42, seatZ);
+  seatedReader.rotation.y = Math.PI * 0.5; // face the table (+X)
+  propsGroup.add(seatedReader);
+  const seatedRig = seatedReader.userData.pedRig as PedestrianRig;
+  seatedRig.legL.rotation.x = -1.25;
+  seatedRig.legR.rotation.x = -1.25;
+
+  // Open book resting on the tabletop in front of the seated reader
+  const openBook = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const page = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.24), mats.ceramicCream));
+    page.position.set(side * 0.075, 0.02, 0);
+    page.rotation.z = side * -0.18;
+    openBook.add(page);
+  }
+  const spine = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.25), mats.brickRedDark));
+  openBook.add(spine);
+  openBook.position.set(seatX + 0.55, TABLE_H, seatZ);
+  openBook.rotation.y = Math.PI * 0.5;
+  propsGroup.add(openBook);
+
+  // Browser reaching for a book at the left tall shelf
+  const browser = createScalePedestrian(mats, true);
+  browser.position.set(-5.55, 0.015, 1.6);
+  browser.rotation.y = -Math.PI * 0.5; // face the shelf (-X)
+  propsGroup.add(browser);
+  const browserRig = browser.userData.pedRig as PedestrianRig;
+
+  // Slowly rolling return cart gliding along the aisle edge
+  const bookCart = new THREE.Group();
+  bookCart.userData.isDynamic = true;
+  const cartBody = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.5, 0.08, 0.92, 0.02), mats.metalPole));
+  cartBody.position.y = 0.32;
+  const cartTop = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.5, 0.08, 0.92, 0.02), mats.metalPole));
+  cartTop.position.y = 0.72;
+  bookCart.add(cartBody, cartTop);
+  for (const [cx, cz] of [
+    [-0.2, -0.4],
+    [0.2, -0.4],
+    [-0.2, 0.4],
+    [0.2, 0.4],
+  ]) {
+    const post = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.72, 0.04), mats.metalPole));
+    post.position.set(cx, 0.36, cz);
+    const wheel = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 6), mats.tireDark));
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(cx, 0.06, cz);
+    bookCart.add(post, wheel);
+  }
+  const cartBooks = [mats.brickRedDark, mats.containerTeal, mats.awningOchre, mats.carBodyNavy];
+  for (let k = 0; k < 4; k++) {
+    const cb = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.16), cartBooks[k]));
+    cb.position.set(0, 0.5, -0.3 + k * 0.2);
+    cb.rotation.y = (k % 2) * 0.12;
+    bookCart.add(cb);
+  }
+  const cartHandle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.5), mats.metalPole));
+  cartHandle.position.set(-0.27, 0.86, 0);
+  bookCart.add(cartHandle);
+  addContactShadow(bookCart, mats, 0.72, 1.1, 0.012);
+  bookCart.position.set(1.15, 0.015, -8);
+  propsGroup.add(bookCart);
+
   // =========================================================================
   // 4. LIGHTING RIG (60% Dark Base, 25% Warm Yellow Key, 15% Neon Accents)
   // =========================================================================
@@ -419,6 +487,7 @@ export function buildLibraryWorld(
   lightsGroup.add(hemi, keyDir);
 
   // Warm yellow table & hanging lamp light pools along the reading aisle
+  const warmPools: Array<{ light: THREE.PointLight; base: number; phase: number }> = [];
   for (const [px, py, pz, col, int, dist] of [
     [-2.0, 2.75, 6.8, 0xffc660, 16, 15],
     [2.0, 2.75, 3.8, 0xffc660, 16, 15],
@@ -431,6 +500,9 @@ export function buildLibraryWorld(
     const pt = new THREE.PointLight(col, int, dist, 1.75);
     pt.position.set(px, py, pz);
     lightsGroup.add(pt);
+    if (col === 0xffc660) {
+      warmPools.push({ light: pt, base: int, phase: warmPools.length * 1.3 });
+    }
   }
 
   // =========================================================================
@@ -452,6 +524,7 @@ export function buildLibraryWorld(
 
   let walkPhase = 0;
   let lastZ = -4.5;
+  let lastCartZ = -8;
 
   const update = (dt: number, elapsed: number) => {
     const nextZ = -6.0 + (Math.tanh(Math.sin(elapsed * 0.2) * 2.0) / Math.tanh(2.0)) * 7.5;
@@ -465,6 +538,41 @@ export function buildLibraryWorld(
       walkPhase += spd * dt * 5.0;
     }
     animatePedestrianRig(reader, walkPhase, blend, elapsed, 1.1);
+
+    // Seated reader: gentle breathing, arms resting toward the open book,
+    // occasional slow page-turn tilt of the head.
+    animatePedestrianRig(seatedReader, 0, 0, elapsed, 7.4);
+    seatedRig.legL.rotation.x = -1.25;
+    seatedRig.legR.rotation.x = -1.25;
+    seatedRig.armL.rotation.x = -0.85 + Math.sin(elapsed * 0.55) * 0.03;
+    seatedRig.armR.rotation.x = -0.8 + Math.cos(elapsed * 0.5) * 0.03;
+    seatedRig.head.rotation.x = 0.22 + Math.sin(elapsed * 0.35) * 0.04;
+
+    // Shelf browser: slowly reaching up for a book, then lowering the arm
+    animatePedestrianRig(browser, 0, 0, elapsed, 8.9);
+    const reach = 0.5 + 0.5 * Math.sin(elapsed * 0.45);
+    browserRig.armR.rotation.x = -0.4 - reach * 1.7;
+    browserRig.armL.rotation.x = -0.25;
+    browserRig.head.rotation.x = -0.12 - reach * 0.18;
+
+    // Return cart gliding slowly up & down the aisle edge
+    const cartZ = -8 + (Math.tanh(Math.sin(elapsed * 0.09) * 2.0) / Math.tanh(2.0)) * 10.5;
+    const cartV = (cartZ - lastCartZ) / Math.max(dt, 0.001);
+    lastCartZ = cartZ;
+    bookCart.position.z = cartZ;
+    if (Math.abs(cartV) > 0.02) {
+      bookCart.rotation.y = THREE.MathUtils.lerp(
+        bookCart.rotation.y,
+        cartV > 0 ? 0 : Math.PI,
+        Math.min(1, dt * 3),
+      );
+    }
+
+    // Pendant lamp pools breathing almost imperceptibly
+    for (let i = 0; i < warmPools.length; i++) {
+      const w = warmPools[i];
+      w.light.intensity = w.base * (1 + Math.sin(elapsed * 0.8 + w.phase) * 0.045);
+    }
   };
 
   return {

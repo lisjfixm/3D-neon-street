@@ -13,6 +13,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import { createHorizonMistBand } from './sceneOptimizer';
 
 const PLATFORM_Y = 1.15;
 const RAIL_TOP_Y = 0.14;
@@ -448,6 +449,14 @@ export function buildStationWorld(
   addPlatformPuddle(1.6, -1.8, 1.7, 3.4, mats.reflWarm, mats.reflCyan);
   addPlatformPuddle(2.8, -8.8, 1.5, 3.2, mats.reflMagenta, mats.reflCyan);
 
+  // Thin low-lying mist hugging the platform edge and near track bed
+  const platMistA = createHorizonMistBand(mats, 8.5, 2.2, 'cyan');
+  platMistA.position.set(1.2, PLATFORM_Y + 0.9, 6.0);
+  groundGroup.add(platMistA);
+  const platMistB = createHorizonMistBand(mats, 10.5, 2.6, 'magenta');
+  platMistB.position.set(-1.0, 1.5, -10.0);
+  groundGroup.add(platMistB);
+
   // Twin Slim Dark Steel Rails + Cross-Sleepers + Simplified Rail Reflection Bands
   const trackCentersX = [-2.5, -8.2];
   for (const tx of trackCentersX) {
@@ -526,6 +535,7 @@ export function buildStationWorld(
   focalGroup.add(canopyCyanEdge);
 
   // Thick shelter columns with vertical Magenta & Electric Cyan neon trim strips + overhead cold-white ceiling tubes
+  const flickerTubes: Array<{ mesh: THREE.Mesh; base: number; seed: number }> = [];
   const colZs = [6.8, 0.6, -5.6, -11.8, -18.0, -22.8];
   for (let i = 0; i < colZs.length; i++) {
     const cz = colZs[i];
@@ -552,16 +562,18 @@ export function buildStationWorld(
     stripCap.position.set(3.55, PLATFORM_Y + 3.45, cz);
     focalGroup.add(stripFront, stripSide, stripCap);
 
-    // Cold white fluorescent shelter ceiling tube between columns
+    // Cold white fluorescent shelter ceiling tube between columns (independent cloned material for subtle rhythmic flicker)
     if (i < colZs.length - 1) {
       const midZ = (cz + colZs[i + 1]) * 0.5;
       const tubeHousing = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 2.6), mats.metalPole));
       tubeHousing.position.set(2.45, PLATFORM_Y + 3.84, midZ);
-      const tubeGlow = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 2.45), mats.windowColdWhite), {
+      const tubeMat = mats.windowColdWhite.clone();
+      const tubeGlow = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 2.45), tubeMat), {
         isEmissive: true,
       });
       tubeGlow.position.set(2.45, PLATFORM_Y + 3.76, midZ);
       focalGroup.add(tubeHousing, tubeGlow);
+      flickerTubes.push({ mesh: tubeGlow, base: tubeMat.emissiveIntensity, seed: i * 1.31 });
     }
   }
 
@@ -758,6 +770,53 @@ export function buildStationWorld(
   midBench.rotation.y = -Math.PI / 2;
   propsGroup.add(midBench);
 
+  // Slim steel handrail guarding the platform track edge through the foreground-midground stretch
+  const edgeRail = new THREE.Group();
+  for (const rz of [5.5, 8.5, 11.5]) {
+    const railPost = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.92, 0.08), mats.metalPole));
+    railPost.position.set(1.15, PLATFORM_Y + 0.46, rz);
+    edgeRail.add(railPost);
+  }
+  const railTop = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 6.2), mats.metalPole));
+  railTop.position.set(1.15, PLATFORM_Y + 0.92, 8.5);
+  edgeRail.add(railTop);
+  propsGroup.add(edgeRail);
+
+  // Upright information notice post by the rear wall (abstract color panels, zero text)
+  const infoPost = new THREE.Group();
+  infoPost.position.set(6.8, PLATFORM_Y, 6.5);
+  infoPost.rotation.y = -Math.PI / 2;
+  const infoPole = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.9, 0.1), mats.metalPole));
+  infoPole.position.y = 0.95;
+  const infoPanel = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(1.15, 1.05, 0.1, 0.03), mats.wallForeground));
+  infoPanel.position.y = 1.45;
+  const infoCyan = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.2, 0.12), mats.neonCyan), {
+    isEmissive: true,
+  });
+  infoCyan.position.set(0, 1.66, 0.02);
+  const infoMag = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.12), mats.neonMagenta), {
+    isEmissive: true,
+  });
+  infoMag.position.set(-0.18, 1.3, 0.02);
+  infoPost.add(infoPole, infoPanel, infoCyan, infoMag);
+  propsGroup.add(infoPost);
+
+  // Platform litter bin beside the foreground bench
+  const trashCan = new THREE.Group();
+  const canBody = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.58, 8), mats.metalPole));
+  canBody.position.y = 0.29;
+  canBody.castShadow = true;
+  const canLid = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 8), mats.wallDarkB));
+  canLid.position.y = 0.6;
+  const canBand = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.06), mats.containerTeal), {
+    isEmissive: true,
+  });
+  canBand.position.set(0, 0.36, 0.2);
+  trashCan.add(canBody, canLid, canBand);
+  addContactShadow(trashCan, mats, 0.6, 0.6, 0.012);
+  trashCan.position.set(5.3, PLATFORM_Y, 11.6);
+  propsGroup.add(trashCan);
+
   // Foreground illuminated abstract sign box (pedestal totem, zero text)
   const signTotem = new THREE.Group();
   signTotem.position.set(5.85, PLATFORM_Y, 12.2);
@@ -854,10 +913,12 @@ export function buildStationWorld(
     hasLuggage: true,
   });
 
-  // Two additional commuters strolling calmly along the platform
+  // Additional commuters strolling calmly along the platform
   for (const [wx, wz, zMin, zMax, dir, speed, dark, seed] of [
     [2.75, -6.5, -18.5, 5.5, 1, 1.2, false, 2.7] as const,
     [4.45, -13.0, -21.0, 2.5, -1, 1.12, true, 4.3] as const,
+    [2.2, -4.0, -16.0, 6.0, 1, 1.1, false, 5.6] as const,
+    [3.6, -10.0, -19.0, -2.0, -1, 1.05, true, 6.8] as const,
   ]) {
     const p = createScalePedestrian(mats, dark);
     p.position.set(wx, PLATFORM_Y, wz);
@@ -873,6 +934,21 @@ export function buildStationWorld(
       walkPhase: seed,
       seed,
     });
+  }
+
+  // Standing waiting commuters: idle by the train doors, bench, and ticket booth
+  const stationIdlePeds: Array<{ mesh: THREE.Group; seed: number }> = [];
+  const idleSpecs: Array<{ x: number; z: number; rotY: number; dark: boolean; seed: number }> = [
+    { x: 1.4, z: 3.6, rotY: -Math.PI / 2 - 0.12, dark: false, seed: 5.6 },
+    { x: 4.6, z: 2.6, rotY: -Math.PI / 2 + 0.3, dark: true, seed: 6.8 },
+    { x: 5.0, z: -1.2, rotY: Math.PI / 2, dark: true, seed: 7.9 },
+  ];
+  for (const s of idleSpecs) {
+    const p = createScalePedestrian(mats, s.dark);
+    p.position.set(s.x, PLATFORM_Y, s.z);
+    p.rotation.y = s.rotY;
+    propsGroup.add(p);
+    stationIdlePeds.push({ mesh: p, seed: s.seed });
   }
 
   // =========================================================================
@@ -1066,6 +1142,11 @@ export function buildStationWorld(
     // 2. Waiting passenger silhouette by foreground bench & suitcase (gentle idle glance)
     animatePedestrianRig(waitingPassenger, 0, 0, elapsed, 0.5);
 
+    // Standing waiting commuters keep a relaxed idle stance with subtle look-around
+    for (const s of stationIdlePeds) {
+      animatePedestrianRig(s.mesh, 0, 0, elapsed, s.seed);
+    }
+
     // 3. Platform passengers strolling cleanly along the platform (including suitcase silhouette)
     for (const w of stationWalkers) {
       const ds = w.speed * dt;
@@ -1081,6 +1162,14 @@ export function buildStationWorld(
       w.mesh.rotation.y = w.dir === 1 ? 0 : Math.PI;
       w.walkPhase += ds * 5.2;
       animatePedestrianRig(w.mesh, w.walkPhase, 1, elapsed, w.seed);
+    }
+
+    // 4. Shelter ceiling tubes breathe with a slow phase-staggered pulse and occasional faint dip
+    for (const t of flickerTubes) {
+      const mat = t.mesh.material as THREE.MeshStandardMaterial;
+      const slow = 0.93 + 0.07 * Math.sin(elapsed * 2.0 + t.seed);
+      const dip = Math.sin(elapsed * 7.3 + t.seed * 2.1) > 0.965 ? 0.72 : 1;
+      mat.emissiveIntensity = t.base * slow * dip;
     }
   };
 

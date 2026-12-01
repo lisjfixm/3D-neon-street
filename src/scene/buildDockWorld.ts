@@ -18,6 +18,12 @@ import {
   createWoodenPallet,
   tagMesh,
 } from './geometryBuilders';
+import {
+  createCoiledRope,
+  createHangingPowerCable,
+  createHorizonMistBand,
+  createLifebuoyBlock,
+} from './sceneOptimizer';
 
 const EMBANKMENT_Y = 1.65;
 const RAILING_HEIGHT = 1.02; // Chest height relative to 1.24m person
@@ -815,6 +821,105 @@ function createDockRailing(bays: number, bayW: number, mats: SceneMaterialLibrar
 }
 
 /**
+ * Small open moored wooden dinghy with two bench seats, stern outboard block and
+ * a tiny bow lamp; bobs gently alongside the quay (driven by the world update).
+ */
+function createMooredDinghy(
+  mats: SceneMaterialLibrary,
+  hullMat: THREE.MeshStandardMaterial,
+): { group: THREE.Group } {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const w = 1.5;
+  const len = 3.2;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-w * 0.4, -len * 0.42);
+  shape.lineTo(w * 0.4, -len * 0.42);
+  shape.lineTo(w * 0.5, -len * 0.1);
+  shape.lineTo(w * 0.2, len * 0.5);
+  shape.lineTo(-w * 0.2, len * 0.5);
+  shape.lineTo(-w * 0.5, -len * 0.1);
+  shape.closePath();
+
+  const hullGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.52,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.07,
+    bevelSegments: 1,
+  });
+  hullGeo.rotateX(-Math.PI / 2);
+  hullGeo.translate(0, -0.1, 0);
+  hullGeo.computeVertexNormals();
+  const hull = tagMesh(new THREE.Mesh(hullGeo, hullMat));
+  hull.castShadow = true;
+  group.add(hull);
+
+  // Open timber bench seats across the hull
+  for (const bz of [-0.55, 0.5]) {
+    const bench = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.06, 0.34), mats.woodBrown));
+    bench.position.set(0, 0.36, bz);
+    bench.castShadow = true;
+    group.add(bench);
+  }
+
+  // Stern outboard motor block + cowling
+  const motor = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.3), mats.metalPole));
+  motor.position.set(0, 0.32, -len * 0.46);
+  const cowling = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.26), mats.ductMetal));
+  cowling.position.set(0, 0.56, -len * 0.46);
+  group.add(motor, cowling);
+
+  // Bow cleat + tiny warm bow lamp
+  const cleat = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.08), mats.metalPole));
+  cleat.position.set(0, 0.4, len * 0.44);
+  const bowLamp = tagMesh(
+    new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mats.headlightWarm),
+    { isEmissive: true },
+  );
+  bowLamp.position.set(0, 0.56, len * 0.46);
+  group.add(cleat, bowLamp);
+
+  return { group };
+}
+
+/**
+ * Faceted orange mooring buoy with white collar, short mast, blinking lamp and a
+ * hanging mooring line; floats and rolls on the swell (driven by the world update).
+ */
+function createMooringBuoy(mats: SceneMaterialLibrary): { group: THREE.Group; lamp: THREE.Mesh } {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+
+  const body = tagMesh(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.5, 8), mats.lifebuoyOrange),
+  );
+  body.position.y = 0.26;
+  body.castShadow = true;
+  const collar = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 4, 8), mats.ceramicCream));
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.34;
+  const mast = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.34, 5), mats.metalPole));
+  mast.position.y = 0.68;
+  const lamp = tagMesh(
+    new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), mats.neonYellow),
+    { isEmissive: true },
+  );
+  lamp.position.y = 0.92;
+
+  // Mooring line hanging from the buoy down toward the river bed
+  const lineCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(0, 0.05, 0),
+    new THREE.Vector3(0.06, -0.5, 0.05),
+    new THREE.Vector3(0, -1.05, 0),
+  );
+  const line = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(lineCurve, 6, 0.014, 4, false), mats.burlapTan));
+  group.add(body, collar, mast, lamp, line);
+  return { group, lamp };
+}
+
+/**
  * Far bridge crossing the industrial river (with moving cars!).
  */
 function createFarRiverBridge(mats: SceneMaterialLibrary): THREE.Group {
@@ -1148,6 +1253,82 @@ export function buildDockWorld(
     });
   }
 
+  // Moored open dinghies bobbing alongside the quay apron, tied to shore bollards
+  interface MooredDinghy {
+    group: THREE.Group;
+    t: number;
+    lateral: number;
+    phase: number;
+  }
+  const mooredDinghies: MooredDinghy[] = [];
+  const dinghySpecs: Array<{ t: number; lat: number; phase: number; hull: THREE.MeshStandardMaterial }> = [
+    { t: 0.135, lat: RIVER_HALF_WIDTH - 1.05, phase: 0.4, hull: mats.woodBrown },
+    { t: 0.36, lat: RIVER_HALF_WIDTH - 1.15, phase: 1.9, hull: mats.containerTeal },
+  ];
+  for (const spec of dinghySpecs) {
+    const { group: dinghy } = createMooredDinghy(mats, spec.hull);
+    const pt = getRiverOffset(spec.t, spec.lat, 0);
+    dinghy.position.copy(pt.pos);
+    dinghy.rotation.y = pt.frame.angleY + Math.PI;
+    focalGroup.add(dinghy);
+    mooredDinghies.push({ group: dinghy, t: spec.t, lateral: spec.lat, phase: spec.phase });
+
+    // Mooring rope from the nearest shore bollard down to the dinghy bow
+    const bollard = getRiverOffset(spec.t, RIVER_HALF_WIDTH + 0.36, EMBANKMENT_Y);
+    const bow = getRiverOffset(spec.t, spec.lat, 0.42);
+    const ropeMid = bollard.pos.clone().lerp(bow.pos, 0.5);
+    ropeMid.y -= 0.32;
+    const ropeCurve = new THREE.QuadraticBezierCurve3(bollard.pos, ropeMid, bow.pos);
+    const mooringRope = tagMesh(
+      new THREE.Mesh(new THREE.TubeGeometry(ropeCurve, 8, 0.028, 4, false), mats.burlapTan),
+    );
+    focalGroup.add(mooringRope);
+
+    // Dark water reflection band pooling beneath each dinghy
+    addRiverReflection(spec.t, spec.lat, 1.3, 4.6, mats.waterReflWarm);
+  }
+
+  // Free-floating mooring buoys drifting gently on the swell with blinking top lamps
+  interface MooredBuoy {
+    group: THREE.Group;
+    lamp: THREE.Mesh;
+    t: number;
+    lateral: number;
+    phase: number;
+  }
+  const mooredBuoys: MooredBuoy[] = [];
+  const buoySpecs: Array<{ t: number; lat: number; phase: number }> = [
+    { t: 0.3, lat: -2.2, phase: 0.8 },
+    { t: 0.55, lat: 2.8, phase: 2.6 },
+  ];
+  for (const spec of buoySpecs) {
+    const { group: buoy, lamp } = createMooringBuoy(mats);
+    const pt = getRiverOffset(spec.t, spec.lat, 0);
+    buoy.position.copy(pt.pos);
+    buoy.rotation.y = pt.frame.angleY;
+    focalGroup.add(buoy);
+    mooredBuoys.push({ group: buoy, lamp, t: spec.t, lateral: spec.lat, phase: spec.phase });
+  }
+
+  // Thin low-lying cyan mist band hugging the near river surface
+  const nearWaterMist = createHorizonMistBand(mats, 22, 3.2, 'cyan');
+  const mistPt = getRiverOffset(0.1, 0, 0.75);
+  nearWaterMist.position.copy(mistPt.pos);
+  nearWaterMist.rotation.y = mistPt.frame.angleY;
+  surroundGroup.add(nearWaterMist);
+
+  // Slow-blinking navigation beacon on the opposite dark bank
+  const bankBeacons: Array<{ mesh: THREE.Mesh; phase: number; speed: number }> = [];
+  const beaconPt = getRiverOffset(0.42, -(RIVER_HALF_WIDTH + 1.1), EMBANKMENT_Y + 2.7);
+  const beaconMesh = tagMesh(
+    new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mats.neonCyan),
+    { isEmissive: true },
+  );
+  beaconMesh.position.copy(beaconPt.pos);
+  beaconMesh.userData.isDynamic = true;
+  surroundGroup.add(beaconMesh);
+  bankBeacons.push({ mesh: beaconMesh, phase: 0.7, speed: 1.4 });
+
   // =========================================================================
   // 3. FOREGROUND PROPS: BOLLARDS & ROPES, PALLETS, CRATES, BANK LAMP & MOVING WORKERS
   // =========================================================================
@@ -1206,6 +1387,60 @@ export function buildDockWorld(
   const midPallet = createWoodenPallet(mats, 6);
   const p2Pt = getRiverOffset(0.235, RIVER_HALF_WIDTH + 2.4, EMBANKMENT_Y);
   midPallet.position.copy(p2Pt.pos);
+
+  // Lifebuoy rings mounted on the quay railing faces above the water
+  for (const buoyT of [0.075, 0.335]) {
+    const buoyPt = getRiverOffset(buoyT, RIVER_HALF_WIDTH - 0.02, EMBANKMENT_Y + 0.62);
+    const buoy = createLifebuoyBlock(mats);
+    buoy.position.copy(buoyPt.pos);
+    buoy.rotation.y = buoyPt.frame.angleY + Math.PI / 2;
+    propsGroup.add(buoy);
+  }
+
+  // Coiled mooring rope resting on the damp apron near the far bollard
+  const ropePt = getRiverOffset(0.39, RIVER_HALF_WIDTH + 0.85, EMBANKMENT_Y);
+  const apronRope = createCoiledRope(mats);
+  apronRope.position.copy(ropePt.pos);
+  apronRope.rotation.y = ropePt.frame.angleY;
+  propsGroup.add(apronRope);
+
+  // Extra crate cluster stacked beside the middle warehouse door
+  const apronCrates = createCrateCluster(mats, 2);
+  const acPt = getRiverOffset(0.315, RIVER_HALF_WIDTH + 3.3, EMBANKMENT_Y);
+  apronCrates.position.copy(acPt.pos);
+  apronCrates.rotation.y = acPt.frame.angleY + 0.16;
+  propsGroup.add(apronCrates);
+
+  // Second curved-arm quay lamp further down the apron balancing the foreground lamp
+  const midLampPt = getRiverOffset(0.44, RIVER_HALF_WIDTH + 1.2, EMBANKMENT_Y);
+  const midLamp = createCurvedArmLamppost(mats);
+  midLamp.position.copy(midLampPt.pos);
+  const midLampDir = midLampPt.frame.right.clone().negate();
+  midLamp.rotation.y = Math.atan2(midLampDir.x, midLampDir.z);
+  propsGroup.add(midLamp);
+
+  // Sagging overhead power cables bridging warehouse eaves to crane masts
+  const cableA = createHangingPowerCable(
+    [
+      getRiverOffset(0.215, RIVER_HALF_WIDTH + 6.0, EMBANKMENT_Y + 4.3).pos.x,
+      EMBANKMENT_Y + 4.3,
+      getRiverOffset(0.215, RIVER_HALF_WIDTH + 6.0, EMBANKMENT_Y + 4.3).pos.z,
+    ],
+    [crane1Pt.pos.x, EMBANKMENT_Y + 6.6, crane1Pt.pos.z],
+    0.85,
+    mats,
+  );
+  const cableB = createHangingPowerCable(
+    [crane2Pt.pos.x, EMBANKMENT_Y + 6.6, crane2Pt.pos.z],
+    [
+      getRiverOffset(0.415, RIVER_HALF_WIDTH + 6.0, EMBANKMENT_Y + 4.3).pos.x,
+      EMBANKMENT_Y + 4.3,
+      getRiverOffset(0.415, RIVER_HALF_WIDTH + 6.0, EMBANKMENT_Y + 4.3).pos.z,
+    ],
+    0.9,
+    mats,
+  );
+  propsGroup.add(cableA, cableB);
 
   // Industrial oil drum clusters lining the quay bank edge
   for (const [dt, lat, seed] of [
@@ -1381,6 +1616,11 @@ export function buildDockWorld(
   const fgLampLight = new THREE.PointLight(0xffcc54, 16, 15, 1.72);
   fgLampLight.position.copy(fgLampLightPos);
 
+  const midLampLightPos = midLampPt.pos.clone().addScaledVector(midLampDir, 1.3);
+  midLampLightPos.y = EMBANKMENT_Y + 4.6;
+  const midLampLight = new THREE.PointLight(0xffcc54, 12, 13, 1.74);
+  midLampLight.position.copy(midLampLightPos);
+
   const wh1LightPos = getRiverOffset(0.215, RIVER_HALF_WIDTH + 2.4, EMBANKMENT_Y + 3.2).pos;
   const wh1Light = new THREE.PointLight(0xffba44, 18, 17, 1.7);
   wh1Light.position.copy(wh1LightPos);
@@ -1391,7 +1631,7 @@ export function buildDockWorld(
 
   const lighthouseLampLight = new THREE.PointLight(0xffd268, 21, 22, 1.68);
   lighthouseLampLight.position.set(lighthousePt.pos.x, EMBANKMENT_Y + 6.1, lighthousePt.pos.z);
-  lightsGroup.add(fgLampLight, wh1Light, bowLight, lighthouseLampLight);
+  lightsGroup.add(fgLampLight, midLampLight, wh1Light, bowLight, lighthouseLampLight);
 
   // FILL: Magenta & electric cyan crane signs and warehouse wall strips
   const crane1Light = new THREE.PointLight(0x00ecff, 12, 15, 1.75);
@@ -1467,6 +1707,24 @@ export function buildDockWorld(
       );
       const wakePulse = 0.92 + Math.sin(elapsed * 4.4 + cb.phase) * 0.12;
       cb.wake.scale.set(wakePulse, 1, 0.94 + Math.cos(elapsed * 3.8 + cb.phase) * 0.08);
+    }
+
+    // 1c. Moored dinghies ride the anchored swell; free buoys bob and their lamps blink
+    for (const d of mooredDinghies) {
+      d.group.position.y = Math.sin(elapsed * 1.25 + d.phase) * 0.05;
+      d.group.rotation.z = Math.sin(elapsed * 0.95 + d.phase) * 0.03;
+      d.group.rotation.x = Math.cos(elapsed * 1.1 + d.phase) * 0.02;
+    }
+    for (const b of mooredBuoys) {
+      b.group.position.y = Math.sin(elapsed * 1.05 + b.phase) * 0.06;
+      b.group.rotation.z = Math.sin(elapsed * 0.85 + b.phase) * 0.05;
+      b.group.rotation.x = Math.cos(elapsed * 0.75 + b.phase) * 0.04;
+      const blink = Math.max(0, Math.sin(elapsed * 2.2 + b.phase));
+      b.lamp.scale.setScalar(0.75 + blink * 0.55);
+    }
+    for (const bc of bankBeacons) {
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * bc.speed * 2 + bc.phase);
+      bc.mesh.scale.setScalar(0.7 + pulse * 0.5);
     }
 
     // Standing worker silhouette by the containers (gentle idle glance)

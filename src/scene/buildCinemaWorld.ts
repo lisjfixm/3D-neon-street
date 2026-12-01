@@ -10,6 +10,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import type { PedestrianRig } from './geometryBuilders';
 
 const PLAZA_Y = 0.0;
 const UPPER_PLAZA_Y = 0.36; // 2 low steps (0.18m each, below knee)
@@ -510,6 +511,7 @@ export function buildCinemaWorld(
 
   // Side light poles & hanging string lights stretching from marquee corners to side poles
   const stringBulbGeo = new THREE.OctahedronGeometry(0.075, 0);
+  const stringBulbs: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; phase: number }> = [];
   for (const side of [-1, 1]) {
     const poleX = side * 11.4;
     const poleZ = 3.2;
@@ -534,7 +536,9 @@ export function buildCinemaWorld(
       const pt = curve.getPoint(i / 8);
       const b = tagMesh(new THREE.Mesh(stringBulbGeo, mats.neonYellow), { isEmissive: true });
       b.position.set(pt.x, pt.y - 0.08, pt.z);
+      b.userData.isDynamic = true;
       focalGroup.add(b);
+      stringBulbs.push({ mesh: b, baseX: pt.x, baseY: pt.y - 0.08, phase: i * 0.6 + side * 1.3 });
     }
   }
 
@@ -599,11 +603,37 @@ export function buildCinemaWorld(
   guestTicket.position.set(-0.6, UPPER_PLAZA_Y + 0.54, -1.5);
   guestTicket.rotation.y = Math.PI * 0.92;
   propsGroup.add(guestTicket);
+  const ticketRig = guestTicket.userData.pedRig as PedestrianRig;
+
+  // Second movie-goer waiting in the queue behind the ticket buyer
+  const guestQueue = createScalePedestrian(mats, true);
+  guestQueue.position.set(0.5, UPPER_PLAZA_Y + 0.36, -0.9);
+  guestQueue.rotation.y = Math.PI * 0.97;
+  propsGroup.add(guestQueue);
 
   const guestPopcorn = createScalePedestrian(mats, true);
   guestPopcorn.position.set(5.8, UPPER_PLAZA_Y, 2.0);
   guestPopcorn.rotation.y = Math.PI * 0.35;
   propsGroup.add(guestPopcorn);
+  const popcornRig = guestPopcorn.userData.pedRig as PedestrianRig;
+  // Popcorn box held in the left hand
+  const popcornBox = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), mats.ceramicCream));
+  popcornBox.position.set(0, -0.46, 0.03);
+  const popcornTop = tagMesh(new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), mats.neonYellow), {
+    isEmissive: true,
+  });
+  popcornTop.position.set(0, 0.12, 0);
+  popcornBox.add(popcornTop);
+  popcornRig.armL.add(popcornBox);
+
+  // A guest relaxing on the plaza bench before the show
+  const guestBench = createScalePedestrian(mats, false);
+  guestBench.position.set(-6.8, PLAZA_Y + 0.08 + 0.46 - 1.24 * 0.42, 7.6);
+  guestBench.rotation.y = 0.28;
+  propsGroup.add(guestBench);
+  const benchRig = guestBench.userData.pedRig as PedestrianRig;
+  benchRig.legL.rotation.x = -1.25;
+  benchRig.legR.rotation.x = -1.25;
 
   const guestStroll = createScalePedestrian(mats, false);
   guestStroll.position.set(-4.5, PLAZA_Y + 0.08, 8.6);
@@ -708,15 +738,42 @@ export function buildCinemaWorld(
       marqueeBulbs[i].scale.setScalar(wave);
     }
 
-    // Gentle pedestrian idle & plaza stroll
+    // String bulbs swaying softly over the plaza
+    for (let i = 0; i < stringBulbs.length; i++) {
+      const sb = stringBulbs[i];
+      sb.mesh.position.x = sb.baseX + Math.sin(elapsed * 1.15 + sb.phase) * 0.03;
+      sb.mesh.position.y = sb.baseY + Math.sin(elapsed * 1.4 + sb.phase * 1.3) * 0.022;
+    }
+
+    // Ticket buyer raising the right hand to hand over money / stub
     animatePedestrianRig(guestTicket, 0, 0, elapsed, 1.4);
+    ticketRig.armR.rotation.x = -0.95 + Math.sin(elapsed * 1.6) * 0.08;
+    ticketRig.armL.rotation.x = -0.25;
+
+    // Queue guest waiting calmly
+    animatePedestrianRig(guestQueue, 0, 0, elapsed, 2.7);
+
+    // Popcorn guest holding the box at chest height
     animatePedestrianRig(guestPopcorn, 0, 0, elapsed, 3.2);
+    popcornRig.armL.rotation.x = -0.55;
+    popcornRig.armR.rotation.x = -0.3;
+
+    // Bench guest relaxing, hands resting on lap
+    animatePedestrianRig(guestBench, 0, 0, elapsed, 6.1);
+    benchRig.legL.rotation.x = -1.25;
+    benchRig.legR.rotation.x = -1.25;
+    benchRig.armL.rotation.x = -0.55;
+    benchRig.armR.rotation.x = -0.55;
 
     const t = (elapsed * 0.045) % 1;
     const strollX = -8.5 + Math.abs(t * 2 - 1) * 16.0;
     const goingRight = t >= 0.5;
     guestStroll.position.x = strollX;
-    guestStroll.rotation.y = goingRight ? Math.PI / 2 : -Math.PI / 2;
+    guestStroll.rotation.y = THREE.MathUtils.lerp(
+      guestStroll.rotation.y,
+      goingRight ? Math.PI / 2 : -Math.PI / 2,
+      Math.min(1, _dt * 4),
+    );
     animatePedestrianRig(guestStroll, elapsed * 4.5, 0.85, elapsed, 5.1);
   };
 

@@ -13,6 +13,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import type { PedestrianRig } from './geometryBuilders';
 
 const SIDEWALK_Y = 0.22;
 
@@ -268,6 +269,21 @@ export function buildKonbiniWorld(
   doorHeader.position.set(-1.6, 2.38, sd * 0.5 - 0.12);
   storeGroup.add(doorHeader);
 
+  // Twin sliding glass door panels under the header (auto open/close cycle)
+  const doorPanelL = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.28, 0.06), mats.glassPaleBlue));
+  doorPanelL.position.set(-2.1, 1.18, sd * 0.5 - 0.1);
+  doorPanelL.userData.isDynamic = true;
+  const doorPanelR = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.28, 0.06), mats.glassPaleBlue));
+  doorPanelR.position.set(-1.1, 1.18, sd * 0.5 - 0.1);
+  doorPanelR.userData.isDynamic = true;
+  const doorFrameL = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.3, 0.1), mats.metalPole));
+  doorFrameL.position.set(-0.46, 0, 0);
+  const doorFrameR = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.3, 0.1), mats.metalPole));
+  doorFrameR.position.set(0.46, 0, 0);
+  doorPanelL.add(doorFrameL);
+  doorPanelR.add(doorFrameR);
+  storeGroup.add(doorPanelL, doorPanelR);
+
   // Wrap-Around Convenience Store Awning Block + Slim Support Columns + 3-Tone Neon Sign Strips (NO text!)
   const awningF = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(sw + 1.8, 0.62, 1.75), mats.wallDarkC));
   awningF.position.set(-0.6, 3.55, sd * 0.5 + 0.72);
@@ -434,6 +450,35 @@ export function buildKonbiniWorld(
   shopper.position.set(3.2, SIDEWALK_Y + 0.08, -3.2);
   shopper.rotation.y = Math.PI * 0.85;
   propsGroup.add(shopper);
+  const shopperRig = shopper.userData.pedRig as PedestrianRig;
+
+  // Store clerk minding the checkout counter inside the store
+  const clerk = createScalePedestrian(mats, false);
+  clerk.position.set(9.15, SIDEWALK_Y + 0.08, -4.0);
+  clerk.rotation.y = -Math.PI * 0.5; // face -X across the counter
+  propsGroup.add(clerk);
+  const clerkRig = clerk.userData.pedRig as PedestrianRig;
+
+  // Expanding raindrop ripple rings on two foreground puddles
+  const ripples: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }> = [];
+  for (const [px, pz, ph] of [
+    [-0.8, 9.8, 0.0],
+    [-0.4, 10.4, 0.45],
+    [-1.3, 9.2, 0.75],
+    [4.8, 7.2, 0.2],
+    [5.2, 7.8, 0.6],
+    [4.4, 6.7, 0.9],
+  ]) {
+    const rMat = (mats.reflCold as THREE.MeshBasicMaterial).clone();
+    rMat.transparent = true;
+    rMat.opacity = 0.4;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 10), rMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(px, 0.035, pz);
+    ring.userData.isDynamic = true;
+    propsGroup.add(ring);
+    ripples.push({ mesh: ring, mat: rMat, phase: ph });
+  }
 
   const rainyCar = createLowPolyCar(mats, 'carBodySlate');
   rainyCar.position.set(-8.6, 0, -28);
@@ -566,7 +611,32 @@ export function buildKonbiniWorld(
       pedPhase += spd * dt * 5.2;
     }
     animatePedestrianRig(umbrellaWalker, pedPhase, blend, elapsed, 0.9);
+
+    // 2b. Inside shopper browsing the shelf: reach, inspect, put back
     animatePedestrianRig(shopper, 0, 0, elapsed, 3.1);
+    const pick = 0.5 + 0.5 * Math.sin(elapsed * 0.5 + 0.8);
+    shopperRig.armR.rotation.x = -0.3 - pick * 1.1;
+    shopperRig.head.rotation.x = 0.08 + pick * 0.1;
+
+    // 2c. Clerk at the counter: scanning items with small repeated arm sweeps
+    animatePedestrianRig(clerk, 0, 0, elapsed, 5.2);
+    clerkRig.armR.rotation.x = -0.75 + Math.sin(elapsed * 1.6) * 0.18;
+    clerkRig.armL.rotation.x = -0.6 + Math.cos(elapsed * 1.3) * 0.1;
+    clerkRig.head.rotation.x = 0.16;
+
+    // 2d. Auto sliding entrance doors opening & closing on a gentle cycle
+    const doorOpen = THREE.MathUtils.clamp((Math.sin(elapsed * 0.35) - 0.1) * 1.6, 0, 1);
+    doorPanelL.position.x = -2.1 - doorOpen * 0.92;
+    doorPanelR.position.x = -1.1 + doorOpen * 0.92;
+
+    // 2e. Raindrop ripples expanding & fading on the puddles
+    for (let i = 0; i < ripples.length; i++) {
+      const rp = ripples[i];
+      const t = (elapsed * 0.55 + rp.phase) % 1;
+      const s = 0.5 + t * 3.2;
+      rp.mesh.scale.setScalar(s);
+      rp.mat.opacity = 0.42 * (1 - t);
+    }
 
     // 3. Occasional car gliding down the wet side street
     const ds = 6.2 * dt;

@@ -11,6 +11,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import type { PedestrianRig } from './geometryBuilders';
 import {
   addGroundReflectionBand,
   buildNeonNightSky,
@@ -336,6 +337,40 @@ export function buildOverpassWorld(
   bridgeWalkerB.position.set(4.5, DECK_Y + 0.05, -0.55);
   propsGroup.add(bridgeWalkerA, bridgeWalkerB);
 
+  // A commuter climbing up & down the left stairway in a slow loop
+  const stairWalker = createScalePedestrian(mats, false);
+  stairWalker.position.set(-11.1, DECK_Y + 0.08, 2.1);
+  propsGroup.add(stairWalker);
+
+  // A rail leaner watching the traffic below from the front deck railing
+  const railLeaner = createScalePedestrian(mats, true);
+  railLeaner.position.set(6.2, DECK_Y + 0.05, 1.42);
+  railLeaner.rotation.y = 0; // face +Z toward the front railing
+  propsGroup.add(railLeaner);
+  const leanerRig = railLeaner.userData.pedRig as PedestrianRig;
+
+  // Street-level zebra crossing under the bridge & a pedestrian waiting to cross
+  for (let zx = -7.2; zx <= 7.2; zx += 1.2) {
+    const stripe = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.02, 3.0), mats.crosswalk));
+    stripe.position.set(zx, 0.018, 10.4);
+    groundGroup.add(stripe);
+  }
+  const curbWaiter = createScalePedestrian(mats, false);
+  curbWaiter.position.set(-9.0, 0.24, 10.2);
+  curbWaiter.rotation.y = Math.PI * 0.5; // face the crossing (+X)
+  propsGroup.add(curbWaiter);
+
+  // Deck trash bin beside the notice board
+  const deckBin = new THREE.Group();
+  const deckBinBody = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.5, 0.8, 0.46, 0.04), mats.containerTeal));
+  deckBinBody.position.y = 0.4;
+  deckBinBody.castShadow = true;
+  const deckBinLid = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.52), mats.metalPole));
+  deckBinLid.position.y = 0.84;
+  deckBin.add(deckBinBody, deckBinLid);
+  deckBin.position.set(-6.6, DECK_Y + 0.04, -1.5);
+  propsGroup.add(deckBin);
+
   // =========================================================================
   // 4. LIGHTING RIG (60% Dark Base, 20% Warm Lamps & Car Lights, 20% Neon)
   // =========================================================================
@@ -391,6 +426,8 @@ export function buildOverpassWorld(
   let walkPhaseB = 1.4;
   let lastXA = -2.2;
   let lastXB = 4.5;
+  let stairPhase = 0;
+  let lastStairF = 0;
 
   const update = (dt: number, elapsed: number) => {
     // 1. Traffic flowing steadily along the avenue below the overpass
@@ -437,6 +474,34 @@ export function buildOverpassWorld(
       walkPhaseB += spdB * dt * 5.0;
     }
     animatePedestrianRig(bridgeWalkerB, walkPhaseB, blendB, elapsed, 2.3);
+
+    // 3. Commuter looping up & down the left stairway (smooth slope walk)
+    const stairF = (Math.tanh(Math.sin(elapsed * 0.11) * 2.0) / Math.tanh(2.0) + 1) * 0.5;
+    const stairV = (stairF - lastStairF) / Math.max(dt, 0.001);
+    lastStairF = stairF;
+    const stairZ = 2.1 + stairF * 7.4;
+    const stairY = DECK_Y * (1 - stairF) + 0.08;
+    stairWalker.position.set(-11.1, stairY, stairZ);
+    const stairSpd = Math.abs(stairV) * 7.4;
+    const stairBlend = THREE.MathUtils.clamp(stairSpd / 0.5, 0, 1);
+    if (stairBlend > 0.08) {
+      stairWalker.rotation.y = THREE.MathUtils.lerp(
+        stairWalker.rotation.y,
+        stairV > 0 ? 0 : Math.PI,
+        Math.min(1, dt * 5),
+      );
+      stairPhase += stairSpd * dt * 5.0;
+    }
+    animatePedestrianRig(stairWalker, stairPhase, stairBlend, elapsed, 4.2);
+
+    // 4. Rail leaner resting arms on the top bar, watching traffic below
+    animatePedestrianRig(railLeaner, 0, 0, elapsed, 5.5);
+    leanerRig.armL.rotation.x = -1.12 + Math.sin(elapsed * 0.8) * 0.02;
+    leanerRig.armR.rotation.x = -1.08 + Math.cos(elapsed * 0.7) * 0.02;
+    leanerRig.upperBody.rotation.x = 0.1;
+
+    // 5. Curb waiter idling by the zebra crossing, glancing along the road
+    animatePedestrianRig(curbWaiter, 0, 0, elapsed, 6.8);
   };
 
   return {

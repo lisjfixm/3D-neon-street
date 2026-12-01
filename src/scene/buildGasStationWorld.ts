@@ -3,6 +3,7 @@ import { SceneMaterialLibrary } from './materials';
 import { DynamicWireframeItem, WorldSceneBundle } from './types';
 import {
   addContactShadow,
+  animateCarRig,
   animatePedestrianRig,
   buildLayerEdgeWireframes,
   createChamferedBoxGeometry,
@@ -11,6 +12,7 @@ import {
   createVendingMachine,
   tagMesh,
 } from './geometryBuilders';
+import type { PedestrianRig } from './geometryBuilders';
 
 const PAD_Y = 0.1;
 
@@ -427,6 +429,7 @@ export function buildGasStationWorld(
   signGroup.add(pylon, lightBox);
 
   // Abstract blue header block + 3 warm-white price rows on both faces (zero text!)
+  const signRows: THREE.Mesh[] = [];
   for (const fz of [-0.23, 0.23]) {
     const header = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.72, 0.06), mats.signBlue), {
       isEmissive: true,
@@ -439,6 +442,7 @@ export function buildGasStationWorld(
       });
       rowBlock.position.set(0, 5.56 - r * 0.56, fz);
       signGroup.add(rowBlock);
+      signRows.push(rowBlock);
     }
   }
   focalGroup.add(signGroup);
@@ -469,6 +473,27 @@ export function buildGasStationWorld(
   driver.position.set(-1.6, PAD_Y, -0.45);
   driver.rotation.y = Math.PI * 0.15;
   propsGroup.add(driver);
+  const driverRig = driver.userData.pedRig as PedestrianRig;
+  // Fuel nozzle gripped in the right hand
+  const nozzle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, 0.12), mats.tireDark));
+  nozzle.position.set(0, -0.48, 0.04);
+  const nozzleTip = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 5), mats.metalPole));
+  nozzleTip.position.set(0, 0.18, 0);
+  nozzle.add(nozzleTip);
+  driverRig.armR.add(nozzle);
+
+  // Customer stepping up to the vending machine outside the store
+  const vendingGuest = createScalePedestrian(mats, true);
+  vendingGuest.position.set(-3.3, PAD_Y, -7.0);
+  vendingGuest.rotation.y = Math.PI / 2;
+  propsGroup.add(vendingGuest);
+  const vendingRig = vendingGuest.userData.pedRig as PedestrianRig;
+
+  // One car cruising along the highway past the station forecourt
+  const passingCar = createLowPolyCar(mats, 'carBodyNavy');
+  passingCar.position.set(-70, 0.02, 6.8);
+  passingCar.rotation.y = Math.PI / 2;
+  propsGroup.add(passingCar);
 
   // Vending machine & trash-bin blocks outside convenience store
   const vending = createVendingMachine(mats, 'cyan');
@@ -643,8 +668,27 @@ export function buildGasStationWorld(
   buildLayerEdgeWireframes(propsGroup, wireframeGroup, dynamicWireframes, 'props', mats.wireframeLine);
 
   const update = (_dt: number, elapsed: number) => {
-    // Subtle driver idle posture beside the fuel pump
+    // Driver holding the nozzle toward the pump, other arm resting
     animatePedestrianRig(driver, 0, 0, elapsed, 2.7);
+    driverRig.armR.rotation.x = -1.0 + Math.sin(elapsed * 1.1) * 0.05;
+    driverRig.armL.rotation.x = -0.2;
+
+    // Vending customer idling in front of the machine, occasionally reaching out
+    animatePedestrianRig(vendingGuest, 0, 0, elapsed, 4.3);
+    vendingRig.armL.rotation.x = -0.35;
+    vendingRig.armR.rotation.x = Math.sin(elapsed * 0.9) > 0.6 ? -0.85 : -0.25;
+
+    // Passing car cruising across the highway with spinning wheels
+    const t = (elapsed * 0.055) % 1;
+    passingCar.position.x = -70 + t * 140;
+    const speed = 7.7;
+    animateCarRig(passingCar, elapsed * speed / 0.34, elapsed, 1.2);
+
+    // Price sign rows refreshing with a soft staggered pulse
+    for (let i = 0; i < signRows.length; i++) {
+      const pulse = 1 + 0.05 * Math.sin(elapsed * 1.8 - i * 0.7);
+      signRows[i].scale.x = pulse;
+    }
   };
 
   return {

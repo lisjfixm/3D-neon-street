@@ -10,6 +10,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import type { PedestrianRig } from './geometryBuilders';
 
 const DECK_Y = 2.0;
 const WALKWAY_W = 6.2;
@@ -575,6 +576,14 @@ export function buildBoardwalkWorld(
 
   // Draped warm string lights between consecutive lamp posts on both sides + crossing festoons
   const bulbGeo = new THREE.OctahedronGeometry(0.085, 0);
+  const festoonBulbs: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; phase: number }> = [];
+  const addFestoonBulb = (x: number, y: number, z: number, phase: number) => {
+    const bulb = tagMesh(new THREE.Mesh(bulbGeo, mats.neonYellow), { isEmissive: true });
+    bulb.position.set(x, y - 0.08, z);
+    bulb.userData.isDynamic = true;
+    focalGroup.add(bulb);
+    festoonBulbs.push({ mesh: bulb, baseX: x, baseY: y - 0.08, phase });
+  };
   for (let i = 0; i < lampZs.length - 1; i++) {
     const zA = lampZs[i];
     const zB = lampZs[i + 1];
@@ -588,9 +597,7 @@ export function buildBoardwalkWorld(
       focalGroup.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole)));
       for (let b = 1; b <= 6; b++) {
         const pt = curve.getPoint(b / 7);
-        const bulb = tagMesh(new THREE.Mesh(bulbGeo, mats.neonYellow), { isEmissive: true });
-        bulb.position.set(pt.x, pt.y - 0.08, pt.z);
-        focalGroup.add(bulb);
+        addFestoonBulb(pt.x, pt.y, pt.z, i * 1.1 + b * 0.5 + side);
       }
     }
   }
@@ -604,9 +611,7 @@ export function buildBoardwalkWorld(
     focalGroup.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(crossCurve, 8, 0.016, 4, false), mats.metalPole)));
     for (let b = 1; b <= 5; b++) {
       const pt = crossCurve.getPoint(b / 6);
-      const bulb = tagMesh(new THREE.Mesh(bulbGeo, mats.neonYellow), { isEmissive: true });
-      bulb.position.set(pt.x, pt.y - 0.08, pt.z);
-      focalGroup.add(bulb);
+      addFestoonBulb(pt.x, pt.y, pt.z, lz * 0.3 + b * 0.7);
     }
   }
 
@@ -699,6 +704,22 @@ export function buildBoardwalkWorld(
   railViewer.position.set(2.15, DECK_Y, -19.5);
   railViewer.rotation.y = Math.PI * 0.48;
   propsGroup.add(railViewer);
+  const viewerRig = railViewer.userData.pedRig as PedestrianRig;
+
+  // A visitor enjoying a warm drink at the kiosk counter
+  const kioskCustomer = createScalePedestrian(mats, false);
+  kioskCustomer.position.set(2.7, DECK_Y, -12.0);
+  kioskCustomer.rotation.y = Math.PI * 0.5; // face +X toward the kiosk window
+  propsGroup.add(kioskCustomer);
+
+  // A relaxed visitor seated on the foreground bench facing the sea railing
+  const benchVisitor = createScalePedestrian(mats, true);
+  benchVisitor.position.set(-2.22, DECK_Y + 0.46 - 1.24 * 0.42, 6.2);
+  benchVisitor.rotation.y = Math.PI * 0.5;
+  propsGroup.add(benchVisitor);
+  const benchRig = benchVisitor.userData.pedRig as PedestrianRig;
+  benchRig.legL.rotation.x = -1.25;
+  benchRig.legR.rotation.x = -1.25;
 
   // =========================================================================
   // 5. DISTANT STRAIGHT HORIZON & OPPOSITE-BANK SILHOUETTES IN HAZE
@@ -797,16 +818,40 @@ export function buildBoardwalkWorld(
     dinghy.rotation.z = Math.sin(elapsed * 1.15 + 0.5) * 0.045;
     dinghy.rotation.x = Math.cos(elapsed * 0.95) * 0.025;
 
-    // Strolling pedestrian patrolling calmly along the boardwalk
+    // Strolling pedestrian patrolling calmly along the boardwalk (smooth turns)
     const cycle = (elapsed * 0.032) % 1;
     const walkZ = 6.0 - Math.abs(cycle * 2 - 1) * 28.0;
     const goingFar = cycle < 0.5;
     walker.position.z = walkZ;
-    walker.rotation.y = goingFar ? Math.PI : 0;
+    walker.rotation.y = THREE.MathUtils.lerp(
+      walker.rotation.y,
+      goingFar ? Math.PI : 0,
+      Math.min(1, dt * 4),
+    );
     animatePedestrianRig(walker, elapsed * 4.4, 0.85, elapsed, 2.1);
 
-    // Rail viewer gentle idle look-out over the sea
+    // Rail viewer resting arms on the top rail, gazing over the sea
     animatePedestrianRig(railViewer, 0, 0, elapsed, 4.6);
+    viewerRig.armL.rotation.x = -1.1 + Math.sin(elapsed * 0.7) * 0.02;
+    viewerRig.armR.rotation.x = -1.05;
+    viewerRig.upperBody.rotation.x = 0.08;
+
+    // Kiosk customer sipping a warm drink (right hand holds a cup)
+    animatePedestrianRig(kioskCustomer, 0, 0, elapsed, 6.3, { holdRightCup: true });
+
+    // Bench visitor relaxing with hands on lap, slow breathing
+    animatePedestrianRig(benchVisitor, 0, 0, elapsed, 7.8);
+    benchRig.legL.rotation.x = -1.25;
+    benchRig.legR.rotation.x = -1.25;
+    benchRig.armL.rotation.x = -0.6;
+    benchRig.armR.rotation.x = -0.6;
+
+    // Festoon bulbs swaying gently in the sea breeze
+    for (let i = 0; i < festoonBulbs.length; i++) {
+      const fb = festoonBulbs[i];
+      fb.mesh.position.x = fb.baseX + Math.sin(elapsed * 1.2 + fb.phase) * 0.035;
+      fb.mesh.position.y = fb.baseY + Math.sin(elapsed * 1.5 + fb.phase * 1.4) * 0.025;
+    }
 
     // Slow gliding coastal seabirds
     for (let i = 0; i < birds.length; i++) {

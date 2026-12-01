@@ -6,11 +6,15 @@ import {
   animateCarRig,
   animatePedestrianRig,
   buildLayerEdgeWireframes,
+  createBlockyBicycle,
   createChamferedBoxGeometry,
   createLowPolyCar,
   createScalePedestrian,
+  createWoodenPallet,
   tagMesh,
 } from './geometryBuilders';
+import { createHangingPowerCable } from './sceneOptimizer';
+import { createPacer } from './miniLifeActs';
 
 const CEILING_Y = 3.85;
 const RAILING_H = 0.96; // Waist-height railing along ramp
@@ -77,6 +81,88 @@ function createSafetyCornerProps(mats: SceneMaterialLibrary): THREE.Group {
   }
 
   addContactShadow(group, mats, 2.4, 1.3, 0.012);
+  return group;
+}
+
+/**
+ * Stacked spare tires with one leaning against the pile (grounded at y = 0).
+ */
+function createTireStack(mats: SceneMaterialLibrary): THREE.Group {
+  const group = new THREE.Group();
+  const tireGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.18, 8);
+  const hubGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.19, 8);
+  for (let i = 0; i < 3; i++) {
+    const tire = tagMesh(new THREE.Mesh(tireGeo, mats.tireDark));
+    tire.position.y = 0.09 + i * 0.18;
+    tire.castShadow = true;
+    const hub = tagMesh(new THREE.Mesh(hubGeo, mats.metalPole));
+    hub.position.y = 0.09 + i * 0.18;
+    group.add(tire, hub);
+  }
+  const lean = tagMesh(new THREE.Mesh(tireGeo, mats.tireDark));
+  lean.position.set(0.42, 0.34, 0.05);
+  lean.rotation.z = 0.5;
+  lean.castShadow = true;
+  group.add(lean);
+  addContactShadow(group, mats, 1.1, 1.0, 0.012);
+  return group;
+}
+
+/**
+ * Mobile steel tool chest with drawer fronts, top tray & side handle (grounded y = 0).
+ */
+function createToolChest(mats: SceneMaterialLibrary): THREE.Group {
+  const group = new THREE.Group();
+  const body = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.92, 0.78, 0.46, 0.05), mats.ductMetal));
+  body.position.y = 0.42;
+  body.castShadow = true;
+  group.add(body);
+
+  for (let d = 0; d < 3; d++) {
+    const drawer = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.18, 0.04), mats.metalPole));
+    drawer.position.set(0, 0.26 + d * 0.22, 0.24);
+    group.add(drawer);
+    const pull = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.03), mats.safetyYellow));
+    pull.position.set(0, 0.26 + d * 0.22, 0.27);
+    group.add(pull);
+  }
+
+  const tray = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.5), mats.metalPole));
+  tray.position.y = 0.84;
+  group.add(tray);
+  const handle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.5), mats.metalPole));
+  handle.position.set(-0.5, 0.62, 0);
+  group.add(handle);
+
+  for (const [cx, cz] of [
+    [-0.38, -0.16],
+    [0.38, -0.16],
+    [-0.38, 0.16],
+    [0.38, 0.16],
+  ] as const) {
+    const caster = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 6), mats.tireDark));
+    caster.rotation.z = Math.PI / 2;
+    caster.position.set(cx, 0.07, cz);
+    group.add(caster);
+  }
+  addContactShadow(group, mats, 1.2, 0.8, 0.012);
+  return group;
+}
+
+/**
+ * Low-poly mechanic jack stand (base + telescopic post + saddle), grounded at y = 0.
+ */
+function createJackStand(mats: SceneMaterialLibrary): THREE.Group {
+  const group = new THREE.Group();
+  const base = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.42, 0.08, 0.42, 0.03), mats.metalPole));
+  base.position.y = 0.04;
+  const post = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), mats.ductMetal));
+  post.position.y = 0.33;
+  post.castShadow = true;
+  const saddle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.2), mats.metalPole));
+  saddle.position.y = 0.6;
+  group.add(base, post, saddle);
+  addContactShadow(group, mats, 0.6, 0.6, 0.012);
   return group;
 }
 
@@ -489,6 +575,58 @@ export function buildGarageWorld(
   cornerProps.rotation.y = 0.35;
   propsGroup.add(cornerProps);
 
+  // Repair-bay props: spare tire stack, mobile tool chest, jack stands beside a midground car,
+  // a pallet stack by the stair core and a parked bicycle against the left wall
+  const tireStack = createTireStack(mats);
+  tireStack.position.set(-11.8, 0, 6.0);
+  tireStack.rotation.y = 0.3;
+  propsGroup.add(tireStack);
+
+  const toolChest = createToolChest(mats);
+  toolChest.position.set(-11.6, 0, -1.4);
+  toolChest.rotation.y = 0.18;
+  propsGroup.add(toolChest);
+
+  for (const [jx, jz, jr] of [
+    [-5.9, -11.6, 0.1],
+    [-5.9, -13.0, -0.2],
+  ] as const) {
+    const stand = createJackStand(mats);
+    stand.position.set(jx, 0, jz);
+    stand.rotation.y = jr;
+    propsGroup.add(stand);
+  }
+
+  const pallet = createWoodenPallet(mats, 2);
+  pallet.position.set(-11.6, 0, -16.2);
+  pallet.rotation.y = -0.12;
+  propsGroup.add(pallet);
+
+  const bike = createBlockyBicycle(mats);
+  bike.position.set(-11.9, 0, -25.0);
+  bike.rotation.y = Math.PI * 0.5;
+  propsGroup.add(bike);
+
+  // Sagging overhead service cables anchoring to the transverse beam rows across the aisle
+  const cableA = createHangingPowerCable([-14.2, 3.3, 4.5], [14.2, 3.3, 4.5], 0.55, mats);
+  const cableB = createHangingPowerCable([-14.2, 3.3, -10.5], [14.2, 3.3, -10.5], 0.5, mats);
+  surroundGroup.add(cableA, cableB);
+
+  // Mechanic pacing the left repair bay, plus an idle worker standing by the tool chest
+  const mechanicPacer = createPacer(mats, {
+    from: new THREE.Vector3(-4.6, 0, 2.0),
+    to: new THREE.Vector3(-4.6, 0, -7.5),
+    period: 12,
+    seed: 3.1,
+    dark: true,
+  });
+  propsGroup.add(mechanicPacer.group);
+
+  const bayWorker = createScalePedestrian(mats, true);
+  bayWorker.position.set(-10.5, 0, -0.4);
+  bayWorker.rotation.y = -Math.PI * 0.5;
+  propsGroup.add(bayWorker);
+
   // One solitary scale-reference figure walking calmly near the elevator core
   const garageWalker = createScalePedestrian(mats, true);
   garageWalker.position.set(-4.0, 0, -14.0);
@@ -535,6 +673,11 @@ export function buildGarageWorld(
   const tealCoreLight = new THREE.PointLight(0x1fd8b8, 8, 12, 1.8);
   tealCoreLight.position.set(-10.8, 2.6, -19.8);
   lightsGroup.add(tealRampLight, tealCoreLight);
+
+  // Cool hard work-pool over the left repair bay / tool chest area
+  const workBayLight = new THREE.PointLight(0xcfe4ff, 9, 12, 1.75);
+  workBayLight.position.set(-10.6, 2.6, 2.0);
+  lightsGroup.add(workBayLight);
 
   // =========================================================================
   // 7. SCALE GRID & WIREFRAMES
@@ -586,6 +729,10 @@ export function buildGarageWorld(
       walkPhase += spd * dt * 5.2;
     }
     animatePedestrianRig(garageWalker, walkPhase, blend, elapsed, 1.3);
+
+    // 3. Mechanic pacing the repair bay; idle worker breathes and glances around the chest
+    mechanicPacer.update(dt, elapsed);
+    animatePedestrianRig(bayWorker, 0, 0, elapsed, 5.4);
   };
 
   return {
