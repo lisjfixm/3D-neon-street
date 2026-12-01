@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
 import { applyUniversalMicroDetails } from './microDetails';
+import { attachMiniLife } from './miniLifeActs';
 import { isHorrorInteriorSceneId } from './horrorSpecs';
 import { SceneId, WorldSceneBundle } from './types';
 import { addContactShadow, createChamferedBoxGeometry, tagMesh } from './geometryBuilders';
@@ -44,6 +45,8 @@ export function enrichSceneWorld(
   const beacons: BeaconEntry[] = [];
   const swayObjects: Array<{ obj: THREE.Object3D; amp: number; speed: number; phase: number }> = [];
   const mistDrift: Array<{ mesh: THREE.Mesh; baseX: number; amp: number; speed: number; phase: number }> = [];
+
+  const miniLifeUpdate = attachMiniLife(id, world, mats);
 
   const addedProps: THREE.Object3D[] = [];
   const addedFocal: THREE.Object3D[] = [];
@@ -793,6 +796,9 @@ export function enrichSceneWorld(
 
   // Unified zero-GC extra micro-life update callback
   return (dt: number, elapsed: number) => {
+    // 0. Themed micro-life acts (pacing figures, bobbing boats, swaying lantern strings)
+    miniLifeUpdate(dt, elapsed);
+
     // 1. Slow natural sky cloud drift across all outdoor scenes (cached array, zero instanceof)
     for (let i = 0; i < cloudMeshes.length; i++) {
       const cloud = cloudMeshes[i];

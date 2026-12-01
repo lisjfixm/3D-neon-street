@@ -18,6 +18,7 @@ import {
   createNoticeBoardBlock,
   createWoodBench,
 } from './neonSceneHelpers';
+import { createBasketballMatch } from './basketballAct';
 
 const STORY_H = 3.6;
 
@@ -407,12 +408,16 @@ export function buildCourtyardWorld(
     propsGroup.add(lamp);
   }
 
-  // Orange basketball resting/gently bouncing on the court
-  const ball = tagMesh(new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), mats.lifebuoyOrange));
-  ball.userData.isDynamic = true;
-  ball.castShadow = true;
-  ball.position.set(4.6, 0.24, -2.4);
-  propsGroup.add(ball);
+  // Animated one-on-one basketball match: dribble, containment, jump shot,
+  // make/miss resolve and rebound scramble, with randomized scoring outcomes.
+  const courtGroundY = 0.06;
+  const basketball = createBasketballMatch(mats, {
+    hoop: new THREE.Vector3(5.4, 3.0, 2.42),
+    groundY: courtGroundY,
+    homeA: new THREE.Vector3(4.55, courtGroundY, -1.4),
+    homeB: new THREE.Vector3(6.05, courtGroundY, 0.4),
+  });
+  propsGroup.add(basketball.group);
 
   // Two night campus figures (1.24m = 1/3 story) strolling calmly along the walkway
   const walkerA = createScalePedestrian(mats, true);
@@ -520,9 +525,8 @@ export function buildCourtyardWorld(
     }
     animatePedestrianRig(walkerB, walkPhaseB, blendB, elapsed, 2.2);
 
-    // 3. Subtle basketball idle roll/bob on the court
-    ball.position.x = 4.6 + Math.sin(elapsed * 0.55) * 0.28;
-    ball.rotation.z = -Math.sin(elapsed * 0.55) * 1.4;
+    // 3. Live basketball one-on-one act
+    basketball.update(dt, elapsed);
   };
 
   return {
