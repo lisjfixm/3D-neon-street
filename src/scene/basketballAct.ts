@@ -4,13 +4,15 @@ import { createScalePedestrian } from './geometryBuilders';
 import type { PedestrianRig } from './geometryBuilders';
 
 /**
- * Animated low-poly basketball one-on-one act.
+ * Animated low-poly basketball act with a rotating match schedule.
  *
- * A small state machine drives two blocky players through a realistic loop:
- * dribble advance -> defensive containment -> windup -> jump shot ->
- * make/miss resolve -> rebound scramble. The ball follows a held dribble,
- * a shot parabola, and a gravity drop with decaying bounces. Scoring outcome
- * is randomized each possession, so make / rim-out / rebound differ run to run.
+ * Loop: a two-player 1v1 warm-up runs first, leaves the court, then a 5v5
+ * squad (five magenta vs five blue) enters and plays a longer stretch before
+ * leaving; the 1v1 pair returns and the cycle repeats.
+ *
+ * 5v5: ball-handlers pass between teammates, occasionally throwing an
+ * accidental interception to the opposition; defenders shadow the ball-handler;
+ * possessions end in a jump shot with randomized make / rim-out.
  */
 
 export interface BasketballMatchHandle {
@@ -18,30 +20,54 @@ export interface BasketballMatchHandle {
   update: (dt: number, elapsed: number) => void;
 }
 
+type Team = 0 | 1;
+type PoseMode = 'idle' | 'walk' | 'dribble' | 'pass' | 'catch' | 'shoot' | 'contest' | 'defend';
+type Squad = 'one' | 'five';
+type Phase = 'one' | 'five';
+
 interface Player {
+  id: string;
+  squad: Squad;
+  team: Team;
   group: THREE.Group;
   rig: PedestrianRig;
   pos: THREE.Vector3;
+  home: THREE.Vector3;
   facing: number;
   walkPhase: number;
+  active: boolean;
+  leaving: boolean;
+  mode: PoseMode;
+  modeHold: number;
+  seed: number;
 }
 
-type Stage = 'advance' | 'windup' | 'shoot' | 'resolve' | 'rebound';
+type BallState = 'held' | 'pass' | 'shot' | 'drop' | 'ground';
 
 interface BallRuntime {
   mesh: THREE.Mesh;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
-  state: 'held' | 'flight' | 'drop' | 'ground';
-  flightT: number;
-  flightFrom: THREE.Vector3;
-  flightTo: THREE.Vector3;
+  state: BallState;
+  passT: number;
+  passFrom: THREE.Vector3;
+  passTo: THREE.Vector3;
+  passTarget: Player | null;
+  shotT: number;
+  shotFrom: THREE.Vector3;
+  shotTo: THREE.Vector3;
   arc: number;
   bounces: number;
 }
 
 const _v1 = new THREE.Vector3();
-const _v2 = new THREE.Vector3();
+
+const ONE_DURATION = 18;
+const FIVE_DURATION = 45;
+const PASS_DURATION = 0.5;
+const SHOT_DURATION = 0.72;
+const TURN_OVER_PASS = 0.12; // chance a pass slips to the opposition
+const MAKE_CHANCE = 0.55;
 
 function damp(current: number, target: number, lambda: number, dt: number): number {
   return THREE.MathUtils.damp(current, target, lambda, dt);
@@ -54,39 +80,56 @@ function dampAngle(current: number, target: number, lambda: number, dt: number):
   return current + diff * Math.min(1, lambda * dt);
 }
 
+function randInt(n: number): number {
+  return Math.floor(Math.random() * n);
+}
+
 function createPlayer(
+  id: string,
+  squad: Squad,
+  team: Team,
   mats: SceneMaterialLibrary,
   jersey: THREE.Material,
-  shorts: THREE.Material,
+  home: THREE.Vector3,
+  seed: number,
 ): Player {
   const group = createScalePedestrian(mats, false);
   const rig = group.userData.pedRig as PedestrianRig;
 
-  // Jersey vest over the torso + shorts block at the hips, so the two teams read apart.
   const vest = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.22), jersey);
   vest.position.set(0, 0.06, 0);
   rig.upperBody.add(vest);
 
-  const short = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), shorts);
+  const short = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), mats.pedestrianDark);
   short.position.set(0, 0.4, 0);
   group.add(short);
 
-  return {
+  const player: Player = {
+    id,
+    squad,
+    team,
     group,
     rig,
-    pos: new THREE.Vector3(),
+    pos: home.clone(),
+    home: home.clone(),
     facing: 0,
     walkPhase: 0,
+    active: false,
+    leaving: false,
+    mode: 'idle',
+    modeHold: 0,
+    seed,
   };
+  group.visible = false;
+  return player;
 }
 
 function applyPlayerPose(
   p: Player,
-  mode: 'dribble' | 'defend' | 'shoot' | 'contest' | 'idle',
+  mode: PoseMode,
   speed: number,
   dt: number,
   elapsed: number,
-  seed: number,
 ): void {
   const rig = p.rig;
   const blend = THREE.MathUtils.clamp(speed / 0.6, 0, 1);
@@ -94,37 +137,51 @@ function applyPlayerPose(
   rig.legL.rotation.x = swing;
   rig.legR.rotation.x = -swing;
 
-  // Arm defaults: natural walking arm swing; per-mode overrides below.
   let armL = -swing * 0.75;
   let armR = swing * 0.75;
   let bodyLift = 0;
 
-  if (mode === 'shoot') {
-    // Both arms follow through overhead after the release.
-    armL = -2.35;
-    armR = -2.35;
-    bodyLift = 0.1;
-  } else if (mode === 'contest') {
-    // Defender jumps and reaches one arm high to block.
-    armL = -2.5;
-    armR = -0.5;
-    bodyLift = 0.12;
-  } else if (mode === 'defend') {
-    armL = -1.15;
-    armR = -0.9;
-  } else if (mode === 'dribble') {
-    armR = -0.35; // dribbling arm stays low toward the ball
+  switch (mode) {
+    case 'shoot':
+      armL = -2.35;
+      armR = -2.35;
+      bodyLift = 0.1;
+      break;
+    case 'contest':
+      armL = -2.5;
+      armR = -0.5;
+      bodyLift = 0.12;
+      break;
+    case 'defend':
+      armL = -1.15;
+      armR = -0.9;
+      break;
+    case 'pass':
+      armL = -1.35;
+      armR = -1.35;
+      break;
+    case 'catch':
+      armL = -0.95;
+      armR = -0.95;
+      break;
+    case 'dribble':
+      armR = -0.4;
+      break;
+    case 'idle':
+    case 'walk':
+    default:
+      break;
   }
 
   rig.armL.rotation.x = damp(rig.armL.rotation.x, armL, 12, dt);
   rig.armR.rotation.x = damp(rig.armR.rotation.x, armR, 12, dt);
 
   const strideBob = Math.abs(Math.sin(p.walkPhase)) * 0.045 * blend;
-  const idleBreath = Math.sin(elapsed * 2.1 + seed) * 0.012 * (1 - blend);
+  const idleBreath = Math.sin(elapsed * 2.1 + p.seed) * 0.012 * (1 - blend);
   rig.upperBody.position.y = rig.baseUpperY + strideBob + idleBreath + bodyLift;
   rig.upperBody.rotation.z = Math.sin(p.walkPhase) * 0.03 * blend;
   rig.upperBody.rotation.x = 0.05 * blend;
-  rig.head.rotation.y = Math.sin(elapsed * 0.7 + seed) * 0.18;
+  rig.head.rotation.y = Math.sin(elapsed * 0.7 + p.seed) * 0.18;
 }
 
 export function createBasketballMatch(
@@ -137,17 +194,64 @@ export function createBasketballMatch(
   const hoop = opts.hoop.clone();
   const groundY = opts.groundY;
 
-  const attacker = createPlayer(mats, mats.neonMagenta, mats.pedestrianDark);
-  const defender = createPlayer(mats, mats.neonCyan, mats.pedestrianDark);
-  attacker.pos.copy(opts.homeA);
-  defender.pos.copy(opts.homeB);
-  group.add(attacker.group, defender.group);
+  const courtMinX = 3.9;
+  const courtMaxX = 6.7;
+  const courtMinZ = -1.7;
+  const courtMaxZ = 1.7;
+  const exitNear = new THREE.Vector3(5.3, groundY, -3.4);
+  const exitFar = new THREE.Vector3(5.3, groundY, 4.4);
+
+  // ---- Squads ----
+  const players: Player[] = [];
+  const addPlayer = (
+    id: string,
+    squad: Squad,
+    team: Team,
+    jersey: THREE.Material,
+    home: THREE.Vector3,
+    seed: number,
+  ) => {
+    const p = createPlayer(id, squad, team, mats, jersey, home, seed);
+    players.push(p);
+    return p;
+  };
+
+  // 1v1 warm-up pair: magenta vs blue.
+  const oneA = addPlayer('one-a', 'one', 0, mats.neonMagenta, opts.homeA.clone(), 0.3);
+  const oneB = addPlayer('one-b', 'one', 1, mats.signBlue, opts.homeB.clone(), 1.7);
+
+  // 5v5 squads. Magenta attacks the near hoop (+Z); blue defends from the far side.
+  const pinkHomes = [
+    new THREE.Vector3(4.3, groundY, 0.3),
+    new THREE.Vector3(3.9, groundY, -0.7),
+    new THREE.Vector3(4.9, groundY, -1.2),
+    new THREE.Vector3(5.3, groundY, 0.9),
+    new THREE.Vector3(4.1, groundY, 1.2),
+  ];
+  const blueHomes = [
+    new THREE.Vector3(6.1, groundY, 0.3),
+    new THREE.Vector3(6.4, groundY, -0.7),
+    new THREE.Vector3(5.6, groundY, -1.2),
+    new THREE.Vector3(5.4, groundY, 0.9),
+    new THREE.Vector3(6.3, groundY, 1.2),
+  ];
+  const fivePink: Player[] = [];
+  const fiveBlue: Player[] = [];
+  for (let i = 0; i < 5; i++) {
+    fivePink.push(addPlayer(`pink-${i}`, 'five', 0, mats.neonMagenta, pinkHomes[i], 2.1 + i * 0.4));
+    fiveBlue.push(addPlayer(`blue-${i}`, 'five', 1, mats.signBlue, blueHomes[i], 3.3 + i * 0.4));
+  }
+
+  group.add(...players.map((p) => p.group));
+
+  // The 1v1 pair opens on court; the 5v5 squad waits off-court.
+  oneA.active = true;
+  oneA.group.visible = true;
+  oneB.active = true;
+  oneB.group.visible = true;
 
   // Ball: faceted orange low-poly sphere.
-  const ballMesh = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.18, 0),
-    mats.lifebuoyOrange,
-  );
+  const ballMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), mats.lifebuoyOrange);
   ballMesh.castShadow = true;
   group.add(ballMesh);
 
@@ -156,41 +260,112 @@ export function createBasketballMatch(
     pos: new THREE.Vector3(opts.homeA.x, groundY + 0.4, opts.homeA.z),
     vel: new THREE.Vector3(),
     state: 'held',
-    flightT: 0,
-    flightFrom: new THREE.Vector3(),
-    flightTo: hoop.clone(),
+    passT: 0,
+    passFrom: new THREE.Vector3(),
+    passTo: new THREE.Vector3(),
+    passTarget: null,
+    shotT: 0,
+    shotFrom: new THREE.Vector3(),
+    shotTo: hoop.clone(),
     arc: 1.1,
     bounces: 0,
   };
 
   // ---- Match state ----
-  let stage: Stage = 'advance';
-  let stageT = 0;
-  let advanceDuration = 2.8;
-  let possessionA = true; // A = attacker has the ball
-  let madeLast = false;
-  let shooter: Player = attacker;
-  let defenderP: Player = defender;
-  let reboundTarget = new THREE.Vector3();
-  let scoreA = 0;
-  let scoreB = 0;
+  let phase: Phase = 'one';
+  let phaseT = 0;
+  let handler: Player = oneA;
+  let defender: Player = oneB;
+  let possessionTimer = 0;
+  let passCooldown = 0;
+
+  const activePlayers = (): Player[] => players.filter((p) => p.active);
+  const teamOf = (team: Team): Player[] => activePlayers().filter((p) => p.team === team);
 
   const clampCourt = (v: THREE.Vector3) => {
-    v.x = THREE.MathUtils.clamp(v.x, 3.9, 6.7);
-    v.z = THREE.MathUtils.clamp(v.z, -1.7, 1.7);
+    v.x = THREE.MathUtils.clamp(v.x, courtMinX, courtMaxX);
+    v.z = THREE.MathUtils.clamp(v.z, courtMinZ, courtMaxZ);
   };
 
-  const resetStage = (next: Stage) => {
-    stage = next;
-    stageT = 0;
+  const setPhase = (next: Phase) => {
+    // Leave the old squad, bring the new one in from the sideline.
+    for (const p of players) {
+      if (p.squad === next) {
+        p.active = true;
+        p.leaving = false;
+        p.group.visible = true;
+        p.pos.copy(p.home.z < 0 ? exitNear : exitFar);
+        p.mode = 'walk';
+        p.modeHold = 0;
+      } else if (p.active) {
+        p.leaving = true;
+        p.mode = 'walk';
+      }
+    }
+    // Hand the ball to the new squad's opener.
+    if (next === 'five') {
+      handler = fivePink[0];
+      defender = fiveBlue[0];
+    } else {
+      handler = oneA;
+      defender = oneB;
+    }
+    possessionTimer = 0;
+    ball.state = 'held';
+    phase = next;
+    phaseT = 0;
   };
 
-  const startPossession = () => {
-    possessionA = Math.random() < 0.5;
-    shooter = possessionA ? attacker : defender;
-    defenderP = possessionA ? defender : attacker;
-    advanceDuration = 2.3 + Math.random() * 1.3;
-    resetStage('advance');
+  const pickPassTarget = (from: Player): Player => {
+    const teammates = teamOf(from.team).filter((p) => p !== from);
+    const foes = teamOf((1 - from.team) as Team);
+    // Turnover: the pass slips to the opposition.
+    if (Math.random() < TURN_OVER_PASS && foes.length > 0) {
+      return foes[randInt(foes.length)];
+    }
+    if (teammates.length > 0) {
+      return teammates[randInt(teammates.length)];
+    }
+    return from;
+  };
+
+  const nearestDefender = (h: Player): Player => {
+    const foes = teamOf((1 - h.team) as Team);
+    let best = foes[0];
+    let bestD = Infinity;
+    for (const f of foes) {
+      const d = f.pos.distanceTo(h.pos);
+      if (d < bestD) {
+        bestD = d;
+        best = f;
+      }
+    }
+    return best ?? h;
+  };
+
+  const beginPass = () => {
+    const target = pickPassTarget(handler);
+    ball.state = 'pass';
+    ball.passT = 0;
+    ball.passFrom.set(handler.pos.x, groundY + 1.2, handler.pos.z);
+    ball.passTo.set(target.pos.x, groundY + 1.2, target.pos.z);
+    ball.passTarget = target;
+    handler.mode = 'pass';
+    handler.modeHold = PASS_DURATION;
+    target.mode = 'catch';
+    target.modeHold = PASS_DURATION;
+  };
+
+  const beginShot = () => {
+    ball.state = 'shot';
+    ball.shotT = 0;
+    ball.shotFrom.set(handler.pos.x, groundY + 1.55, handler.pos.z);
+    ball.shotTo.copy(hoop);
+    ball.arc = 1.05 + Math.random() * 0.25;
+    handler.mode = 'shoot';
+    handler.modeHold = SHOT_DURATION;
+    defender.mode = 'contest';
+    defender.modeHold = SHOT_DURATION;
   };
 
   const updatePlayerTransform = (p: Player, dt: number, target: THREE.Vector3, facingTarget: number) => {
@@ -210,122 +385,143 @@ export function createBasketballMatch(
   };
 
   const update = (dt: number, elapsed: number) => {
-    stageT += dt;
-    const t = stageT;
+    phaseT += dt;
 
-    // Facing: ball-handler looks at the hoop; defender looks at the ball-handler.
-    const attackFacing = Math.atan2(hoop.x - shooter.pos.x, hoop.z - shooter.pos.z);
-    const defendFacing = Math.atan2(shooter.pos.x - defenderP.pos.x, shooter.pos.z - defenderP.pos.z);
+    // Schedule the squad rotation.
+    if (phase === 'one' && phaseT >= ONE_DURATION) setPhase('five');
+    else if (phase === 'five' && phaseT >= FIVE_DURATION) setPhase('one');
 
-    let attackTarget = _v2.copy(shooter.pos);
-    let defTarget = new THREE.Vector3(defenderP.pos.x, 0, defenderP.pos.z);
-    let attackMode: 'dribble' | 'defend' | 'shoot' | 'contest' | 'idle' = 'dribble';
-    let defMode: 'dribble' | 'defend' | 'shoot' | 'contest' | 'idle' = 'defend';
+    possessionTimer += dt;
+    passCooldown -= dt;
 
-    if (stage === 'advance') {
-      // Ball-handler dribbles up toward the hoop with small lateral changes; defender slides to cut the lane.
-      const push = Math.min(1, t / advanceDuration);
-      const az = -1.4 + push * 1.5;
-      const ax = shooter.pos.x + Math.sin(elapsed * 1.1) * 0.25;
-      attackTarget = new THREE.Vector3(ax, 0, az);
-      defTarget = new THREE.Vector3(
-        shooter.pos.x + 0.5,
-        0,
-        shooter.pos.z + 0.9,
-      );
-      attackMode = 'dribble';
-      defMode = 'defend';
+    defender = nearestDefender(handler);
 
-      // Held dribble: ball bounces on the ball-handler's side.
-      const dribbleCycle = Math.abs(Math.sin(elapsed * 6.5));
-      ball.state = 'held';
-      ball.pos.set(
-        shooter.pos.x + 0.22,
-        groundY + 0.14 + dribbleCycle * 0.34,
-        shooter.pos.z + 0.05,
-      );
-
-      if (t >= advanceDuration) {
-        resetStage('windup');
+    // ---- Ball state machine ----
+    if (ball.state === 'held') {
+      const hasTeammates = teamOf(handler.team).length > 1;
+      // 5v5: swing the ball between teammates; 1v1: dribble straight up.
+      if (hasTeammates && passCooldown <= 0) {
+        beginPass();
+        passCooldown = 1.4 + Math.random() * 0.8;
+      } else {
+        handler.mode = 'dribble';
+        // Dribble bounce beside the ball-handler.
+        const dribbleCycle = Math.abs(Math.sin(elapsed * 6.5));
+        ball.pos.set(
+          handler.pos.x + 0.22,
+          groundY + 0.14 + dribbleCycle * 0.34,
+          handler.pos.z + 0.05,
+        );
+        // After carrying the ball up, take the jumper.
+        if (possessionTimer > 2.2) {
+          beginShot();
+          possessionTimer = 0;
+        }
       }
-    } else if (stage === 'windup') {
-      attackMode = 'idle';
-      defMode = 'defend';
-      attackTarget = new THREE.Vector3(shooter.pos.x, 0, shooter.pos.z);
-      defTarget = new THREE.Vector3(defenderP.pos.x, 0, defenderP.pos.z);
-      // Ball raised to chest then overhead during windup.
-      const k = Math.min(1, t / 0.45);
-      ball.pos.set(
-        shooter.pos.x,
-        groundY + 1.1 + k * 0.5,
-        shooter.pos.z,
-      );
-      if (t >= 0.45) {
-        // Release the shot.
-        madeLast = Math.random() < 0.55;
-        ball.state = 'flight';
-        ball.flightT = 0;
-        ball.flightFrom.set(shooter.pos.x, groundY + 1.55, shooter.pos.z);
-        ball.flightTo.copy(hoop);
-        ball.arc = 1.05 + Math.random() * 0.25;
-        resetStage('shoot');
+    } else if (ball.state === 'pass') {
+      ball.passT = Math.min(1, ball.passT + dt / PASS_DURATION);
+      const bt = ball.passT;
+      ball.pos.lerpVectors(ball.passFrom, ball.passTo, bt);
+      ball.pos.y += Math.sin(bt * Math.PI) * 0.35;
+      if (ball.passT >= 1 && ball.passTarget) {
+        handler = ball.passTarget;
+        defender = nearestDefender(handler);
+        ball.state = 'held';
+        ball.passTarget = null;
+        possessionTimer = 0;
       }
-    } else if (stage === 'shoot') {
-      attackMode = 'shoot';
-      defMode = 'contest';
-      attackTarget = new THREE.Vector3(shooter.pos.x, 0, shooter.pos.z);
-      defTarget = new THREE.Vector3(defenderP.pos.x, 0, defenderP.pos.z);
-
-      // Shot parabola toward the rim.
-      ball.flightT = Math.min(1, ball.flightT + dt / 0.72);
-      const bt = ball.flightT;
-      ball.pos.lerpVectors(ball.flightFrom, ball.flightTo, bt);
+    } else if (ball.state === 'shot') {
+      ball.shotT = Math.min(1, ball.shotT + dt / SHOT_DURATION);
+      const bt = ball.shotT;
+      ball.pos.lerpVectors(ball.shotFrom, ball.shotTo, bt);
       ball.pos.y += Math.sin(bt * Math.PI) * ball.arc;
-
-      if (ball.flightT >= 1) {
-        if (madeLast) {
-          if (possessionA) scoreA += 2; else scoreB += 2;
-          // Swish: ball drops through the net and falls to the ground.
-          ball.state = 'drop';
-          ball.bounces = 0;
+      if (ball.shotT >= 1) {
+        const made = Math.random() < MAKE_CHANCE;
+        ball.state = 'drop';
+        ball.bounces = 0;
+        if (made) {
           ball.vel.set((Math.random() - 0.5) * 0.4, 0, 0.2);
         } else {
-          // Rim-out: deflect off the front rim toward the near side.
-          ball.state = 'drop';
-          ball.bounces = 0;
           ball.vel.set((Math.random() - 0.5) * 1.2, 0, -0.9);
         }
-        resetStage('resolve');
       }
-    } else if (stage === 'resolve') {
-      // Ball falls under gravity with decaying bounces; players hold briefly.
-      attackMode = 'idle';
-      defMode = 'idle';
-      applyBallGravity(ball, dt, groundY);
-      if (ball.state === 'ground' && t > 0.9) {
-        reboundTarget.copy(ball.pos);
-        resetStage('rebound');
-      }
-    } else if (stage === 'rebound') {
-      // Both scramble to the loose ball; whoever reaches it picks it up.
-      attackTarget = new THREE.Vector3(reboundTarget.x, 0, reboundTarget.z);
-      defTarget = new THREE.Vector3(reboundTarget.x, 0, reboundTarget.z);
-      attackMode = 'dribble';
-      defMode = 'dribble';
-      const reachShooter = shooter.pos.distanceTo(reboundTarget);
-      const reachDef = defenderP.pos.distanceTo(reboundTarget);
-      const winnerIsA = reachShooter <= reachDef;
-      if (t > 1.1) {
-        possessionA = winnerIsA ? (shooter === attacker) : (defenderP === attacker);
-        startPossession();
+    } else if (ball.state === 'drop') {
+      const landed = applyBallGravity(ball, dt, groundY);
+      if (landed && possessionTimer > 0.4) {
+        // Nearest active player secures the rebound.
+        const act = activePlayers();
+        let best = handler;
+        let bestD = Infinity;
+        for (const p of act) {
+          const d = p.pos.distanceTo(ball.pos);
+          if (d < bestD) {
+            bestD = d;
+            best = p;
+          }
+        }
+        handler = best;
+        defender = nearestDefender(handler);
+        ball.state = 'held';
+        possessionTimer = 0;
       }
     }
 
-    const spdShoot = updatePlayerTransform(shooter, dt, attackTarget, attackFacing);
-    const spdDef = updatePlayerTransform(defenderP, dt, defTarget, defendFacing);
+    // ---- Player placement & poses ----
+    const attackFacing = Math.atan2(hoop.x - handler.pos.x, hoop.z - handler.pos.z);
+    const defendFacing = Math.atan2(handler.pos.x - defender.pos.x, handler.pos.z - defender.pos.z);
 
-    applyPlayerPose(shooter, attackMode, spdShoot, dt, elapsed, 0.3);
-    applyPlayerPose(defenderP, defMode, spdDef, dt, elapsed, 1.7);
+    for (const p of players) {
+      if (!p.active) continue;
+
+      let target: THREE.Vector3;
+      let facing: number;
+      let roleMode: PoseMode;
+
+      if (p.leaving) {
+        target = p.pos.z < 0 ? exitNear : exitFar;
+        facing = Math.atan2(target.x - p.pos.x, target.z - p.pos.z);
+        roleMode = 'walk';
+      } else if (p === handler) {
+        // Ball-handler advances toward the hoop with a small lateral drift.
+        const push = Math.min(1, possessionTimer / 2.2);
+        target = new THREE.Vector3(
+          handler.pos.x + Math.sin(elapsed * 1.1) * 0.25,
+          groundY,
+          courtMinZ + 0.3 + push * 1.4,
+        );
+        facing = attackFacing;
+        roleMode = 'dribble';
+      } else if (p === defender) {
+        target = new THREE.Vector3(handler.pos.x + 0.5, groundY, handler.pos.z + 0.9);
+        facing = defendFacing;
+        roleMode = 'defend';
+      } else {
+        // Off-ball players hold their spacing spot with a gentle drift.
+        target = new THREE.Vector3(
+          p.home.x + Math.sin(elapsed * 0.6 + p.seed) * 0.18,
+          groundY,
+          p.home.z + Math.cos(elapsed * 0.5 + p.seed) * 0.18,
+        );
+        facing = attackFacing;
+        roleMode = 'idle';
+      }
+
+      // Transient action poses (pass / catch / shoot / contest) hold for their
+      // short window, then fall back to the role's default pose.
+      p.modeHold -= dt;
+      const transient =
+        p.mode === 'pass' || p.mode === 'catch' || p.mode === 'shoot' || p.mode === 'contest';
+      if (p.modeHold <= 0 || !transient) p.mode = roleMode;
+
+      const speed = updatePlayerTransform(p, dt, target, facing);
+      applyPlayerPose(p, p.mode, speed, dt, elapsed);
+
+      // Hide players who walked off the court.
+      if (p.leaving && p.pos.distanceTo(target) < 0.25) {
+        p.active = false;
+        p.group.visible = false;
+      }
+    }
 
     // Ball visuals: spin and place.
     ball.mesh.position.copy(ball.pos);
@@ -333,8 +529,8 @@ export function createBasketballMatch(
     ball.mesh.rotation.z += dt * 3;
   };
 
-  function applyBallGravity(b: BallRuntime, dt: number, ground: number): void {
-    if (b.state === 'ground') return;
+  function applyBallGravity(b: BallRuntime, dt: number, ground: number): boolean {
+    if (b.state === 'ground') return true;
     b.vel.y -= 9.8 * dt;
     b.pos.x += b.vel.x * dt;
     b.pos.z += b.vel.z * dt;
@@ -349,13 +545,11 @@ export function createBasketballMatch(
       } else {
         b.vel.set(0, 0, 0);
         b.state = 'ground';
+        return true;
       }
     }
+    return false;
   }
-
-  // Expose a tiny debug readout without changing UI.
-  void scoreA;
-  void scoreB;
 
   return { group, update };
 }
