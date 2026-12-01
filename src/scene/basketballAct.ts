@@ -194,12 +194,14 @@ export function createBasketballMatch(
   const hoop = opts.hoop.clone();
   const groundY = opts.groundY;
 
-  const courtMinX = 3.9;
-  const courtMaxX = 6.7;
-  const courtMinZ = -1.7;
-  const courtMaxZ = 1.7;
-  const exitNear = new THREE.Vector3(5.3, groundY, -3.4);
-  const exitFar = new THREE.Vector3(5.3, groundY, 4.4);
+  // Full court (28:15 proportions) centred on the court slab.
+  const courtMinX = 1.4;
+  const courtMaxX = 9.4;
+  const courtMinZ = -11.8;
+  const courtMaxZ = 3.0;
+  const centreCourt = new THREE.Vector3(5.4, groundY, -4.4);
+  const exitNear = new THREE.Vector3(5.4, groundY, 4.6);
+  const exitFar = new THREE.Vector3(5.4, groundY, -13.4);
 
   // ---- Squads ----
   const players: Player[] = [];
@@ -220,20 +222,21 @@ export function createBasketballMatch(
   const oneA = addPlayer('one-a', 'one', 0, mats.neonMagenta, opts.homeA.clone(), 0.3);
   const oneB = addPlayer('one-b', 'one', 1, mats.signBlue, opts.homeB.clone(), 1.7);
 
-  // 5v5 squads. Magenta attacks the near hoop (+Z); blue defends from the far side.
+  // 5v5 squads lined up across the centre line: magenta in the backcourt
+  // (attacking the near hoop +Z), blue holding the frontcourt.
   const pinkHomes = [
-    new THREE.Vector3(4.3, groundY, 0.3),
-    new THREE.Vector3(3.9, groundY, -0.7),
-    new THREE.Vector3(4.9, groundY, -1.2),
-    new THREE.Vector3(5.3, groundY, 0.9),
-    new THREE.Vector3(4.1, groundY, 1.2),
+    new THREE.Vector3(5.4, groundY, -6.4),
+    new THREE.Vector3(3.5, groundY, -5.6),
+    new THREE.Vector3(7.3, groundY, -5.6),
+    new THREE.Vector3(4.3, groundY, -7.8),
+    new THREE.Vector3(6.5, groundY, -7.9),
   ];
   const blueHomes = [
-    new THREE.Vector3(6.1, groundY, 0.3),
-    new THREE.Vector3(6.4, groundY, -0.7),
-    new THREE.Vector3(5.6, groundY, -1.2),
-    new THREE.Vector3(5.4, groundY, 0.9),
-    new THREE.Vector3(6.3, groundY, 1.2),
+    new THREE.Vector3(5.4, groundY, -2.4),
+    new THREE.Vector3(7.3, groundY, -3.2),
+    new THREE.Vector3(3.5, groundY, -3.2),
+    new THREE.Vector3(6.5, groundY, -1.0),
+    new THREE.Vector3(4.3, groundY, -1.1),
   ];
   const fivePink: Player[] = [];
   const fiveBlue: Player[] = [];
@@ -257,9 +260,9 @@ export function createBasketballMatch(
 
   const ball: BallRuntime = {
     mesh: ballMesh,
-    pos: new THREE.Vector3(opts.homeA.x, groundY + 0.4, opts.homeA.z),
+    pos: centreCourt.clone(),
     vel: new THREE.Vector3(),
-    state: 'held',
+    state: 'ground',
     passT: 0,
     passFrom: new THREE.Vector3(),
     passTo: new THREE.Vector3(),
@@ -311,7 +314,10 @@ export function createBasketballMatch(
       defender = oneB;
     }
     possessionTimer = 0;
-    ball.state = 'held';
+    ball.state = 'ground';
+    ball.pos.copy(centreCourt);
+    ball.vel.set(0, 0, 0);
+    ball.passTarget = null;
     phase = next;
     phaseT = 0;
   };
@@ -396,6 +402,15 @@ export function createBasketballMatch(
 
     defender = nearestDefender(handler);
 
+    // Opening tip: the ball sits at centre court until the opener walks over
+    // and secures it (no teleporting straight to a held ball).
+    if (ball.state === 'ground') {
+      if (handler.pos.distanceTo(ball.pos) < 0.34) {
+        ball.state = 'held';
+        possessionTimer = 0;
+      }
+    }
+
     // ---- Ball state machine ----
     if (ball.state === 'held') {
       const hasTeammates = teamOf(handler.team).length > 1;
@@ -477,17 +492,31 @@ export function createBasketballMatch(
       let facing: number;
       let roleMode: PoseMode;
 
+      const opening = ball.state === 'ground';
+
       if (p.leaving) {
         target = p.pos.z < 0 ? exitNear : exitFar;
         facing = Math.atan2(target.x - p.pos.x, target.z - p.pos.z);
         roleMode = 'walk';
+      } else if (opening) {
+        // Before the tip: everyone holds their set spot; the opener walks over
+        // to the loose ball at centre court and picks it up.
+        if (p === handler) {
+          target = ball.pos;
+          facing = Math.atan2(ball.pos.x - p.pos.x, ball.pos.z - p.pos.z);
+          roleMode = 'walk';
+        } else {
+          target = p.home.clone();
+          facing = attackFacing;
+          roleMode = 'idle';
+        }
       } else if (p === handler) {
         // Ball-handler advances toward the hoop with a small lateral drift.
         const push = Math.min(1, possessionTimer / 2.2);
         target = new THREE.Vector3(
           handler.pos.x + Math.sin(elapsed * 1.1) * 0.25,
           groundY,
-          courtMinZ + 0.3 + push * 1.4,
+          (courtMaxZ - 1.0) - (1 - push) * 2.0,
         );
         facing = attackFacing;
         roleMode = 'dribble';
