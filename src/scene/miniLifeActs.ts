@@ -91,10 +91,134 @@ export function createBobbingBoat(mats: SceneMaterialLibrary, opts: BoatOptions)
   return { group, update };
 }
 
+/** Small bird looping across the sky on a gentle arc, wings flapping. */
+export interface BirdFlybyOptions {
+  base: THREE.Vector3;
+  range?: number;
+  arc?: number;
+  period?: number;
+  seed?: number;
+  reverse?: boolean;
+}
+
+export function createBirdFlyby(mats: SceneMaterialLibrary, opts: BirdFlybyOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const period = opts.period ?? 22;
+  const range = opts.range ?? 18;
+  const arc = opts.arc ?? 1.1;
+  const dir = opts.reverse ? -1 : 1;
+
+  const bodyMat = mats.pedestrianDark;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.22), bodyMat);
+  const wingGeo = new THREE.BoxGeometry(0.02, 0.02, 0.16);
+  const wingL = new THREE.Group();
+  const wingLMesh = new THREE.Mesh(wingGeo, bodyMat);
+  wingLMesh.position.z = 0.1;
+  wingL.add(wingLMesh);
+  const wingR = new THREE.Group();
+  const wingRMesh = new THREE.Mesh(wingGeo, bodyMat);
+  wingRMesh.position.z = -0.1;
+  wingR.add(wingRMesh);
+  group.add(body, wingL, wingR);
+
+  const base = opts.base.clone();
+  const update = (_dt: number, elapsed: number) => {
+    const t = (elapsed / period) % 1;
+    group.position.set(
+      base.x + (t - 0.5) * 2 * range * dir,
+      base.y + Math.sin(t * Math.PI) * arc,
+      base.z + Math.sin(t * Math.PI * 2 + seed) * 0.8,
+    );
+    group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const flap = Math.sin(elapsed * 8.5 + seed) * 0.55;
+    wingL.rotation.x = flap;
+    wingR.rotation.x = -flap;
+    group.rotation.z = Math.sin(elapsed * 0.9 + seed) * 0.08;
+  };
+
+  return { group, update };
+}
+
+/** A standing figure idling with breathing and a slow look-around. */
+export interface IdleBystanderOptions {
+  pos: THREE.Vector3;
+  facing?: number;
+  seed?: number;
+  dark?: boolean;
+  cup?: boolean;
+}
+
+export function createIdleBystander(mats: SceneMaterialLibrary, opts: IdleBystanderOptions): ActHandle {
+  const ped = createScalePedestrian(mats, opts.dark ?? false);
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  group.add(ped);
+  group.position.copy(opts.pos);
+  group.rotation.y = opts.facing ?? 0;
+  const seed = opts.seed ?? 0;
+  let phase = 0;
+
+  const update = (dt: number, elapsed: number) => {
+    phase += dt * 1.15;
+    animatePedestrianRig(ped, phase, 0.08, elapsed, seed, { holdRightCup: opts.cup });
+  };
+
+  return { group, update };
+}
+
+/** A small hovering holographic panel that bobs, slowly yaws and breathes in scale. */
+export interface HoloPanelOptions {
+  pos: THREE.Vector3;
+  mat: THREE.MeshStandardMaterial;
+  seed?: number;
+  width?: number;
+}
+
+export function createHoverHoloPanel(opts: HoloPanelOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const w = opts.width ?? 0.9;
+
+  const holoMat = new THREE.MeshBasicMaterial({
+    color: opts.mat.emissive.clone(),
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(w, w * 1.25, 0.04), holoMat);
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, w * 0.7, 0.045), holoMat);
+  group.add(panel, inner);
+
+  const base = opts.pos.clone();
+  const update = (_dt: number, elapsed: number) => {
+    group.position.set(
+      base.x,
+      base.y + Math.sin(elapsed * 0.9 + seed) * 0.14,
+      base.z,
+    );
+    group.rotation.y = Math.sin(elapsed * 0.4 + seed) * 0.28;
+    group.scale.setScalar(1 + Math.sin(elapsed * 1.25 + seed) * 0.04);
+  };
+
+  return { group, update };
+}
+
 /** Tiny swaying string of facet lanterns strung between two points. */
+export interface LanternStringOptions {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  count?: number;
+  seed?: number;
+}
+
 export function createLanternString(
   mats: SceneMaterialLibrary,
-  opts: { from: THREE.Vector3; to: THREE.Vector3; count?: number; seed?: number },
+  opts: LanternStringOptions,
 ): ActHandle {
   const group = new THREE.Group();
   group.userData.isDynamic = true;
@@ -185,6 +309,77 @@ export function attachMiniLife(
     }
     default:
       break;
+  }
+
+  // --- New micro-life: sky flybys, idle bystanders, hovering holo panels ---
+  const birdScenes: Array<[SceneId, THREE.Vector3, number, number, number, number]> = [
+    ['rooftop', new THREE.Vector3(0, 7.5, -10), 16, 1.2, 24, 11],
+    ['canal', new THREE.Vector3(0, 5.5, -10), 18, 1.0, 21, 12],
+    ['dock', new THREE.Vector3(0, 6.0, -12), 20, 1.1, 23, 13],
+    ['boardwalk', new THREE.Vector3(0, 6.5, -14), 22, 1.2, 25, 14],
+    ['riverside', new THREE.Vector3(0, 5.5, -12), 18, 1.0, 20, 15],
+    ['village', new THREE.Vector3(0, 6.0, -10), 18, 1.1, 24, 16],
+    ['station', new THREE.Vector3(0, 6.5, -12), 16, 0.9, 22, 17],
+    ['courtyard', new THREE.Vector3(0, 7.0, -12), 18, 1.2, 23, 18],
+    ['overpass', new THREE.Vector3(0, 8.0, -12), 20, 1.2, 25, 19],
+    ['gasstation', new THREE.Vector3(0, 6.0, -12), 20, 1.0, 22, 20],
+    ['skybar', new THREE.Vector3(0, 8.0, -12), 18, 1.1, 24, 21],
+    ['street', new THREE.Vector3(0, 7.0, -10), 18, 1.0, 21, 22],
+  ];
+  for (const [sid, base, range, arc, period, seed] of birdScenes) {
+    if (sid !== id) continue;
+    push(
+      createBirdFlyby(mats, { base, range, arc, period, seed }),
+      'props',
+    );
+  }
+
+  const bystanderScenes: Array<{
+    sid: SceneId;
+    pos: THREE.Vector3;
+    facing: number;
+    seed: number;
+    dark?: boolean;
+    cup?: boolean;
+  }> = [
+    { sid: 'street', pos: new THREE.Vector3(-2.7, ground, 1.8), facing: 0.6, seed: 31 },
+    { sid: 'konbini', pos: new THREE.Vector3(2.6, ground, 1.4), facing: -0.5, seed: 32, dark: true },
+    { sid: 'market', pos: new THREE.Vector3(-2.8, ground, -1.6), facing: 0.3, seed: 33 },
+    { sid: 'cinema', pos: new THREE.Vector3(2.7, ground, 1.2), facing: -0.4, seed: 34, cup: true },
+    { sid: 'terminal', pos: new THREE.Vector3(-2.6, ground, 1.8), facing: 0.5, seed: 35 },
+    { sid: 'station', pos: new THREE.Vector3(2.8, ground, -1.4), facing: -0.6, seed: 36, dark: true },
+    { sid: 'courtyard', pos: new THREE.Vector3(-2.6, ground, 2.2), facing: 0.2, seed: 37 },
+    { sid: 'garage', pos: new THREE.Vector3(-3.2, 0.0, 2.0), facing: 0.7, seed: 38, dark: true },
+    { sid: 'gasstation', pos: new THREE.Vector3(3.4, 0.02, 2.4), facing: -0.5, seed: 39 },
+  ];
+  for (const b of bystanderScenes) {
+    if (b.sid !== id) continue;
+    push(
+      createIdleBystander(mats, { pos: b.pos, facing: b.facing, seed: b.seed, dark: b.dark, cup: b.cup }),
+      'props',
+    );
+  }
+
+  const holoScenes: Array<{
+    sid: SceneId;
+    pos: THREE.Vector3;
+    mat: THREE.MeshStandardMaterial;
+    seed: number;
+  }> = [
+    { sid: 'street', pos: new THREE.Vector3(0, 3.1, -1.5), mat: mats.neonMagenta, seed: 41 },
+    { sid: 'skybar', pos: new THREE.Vector3(0, 2.6, -3.0), mat: mats.neonCyan, seed: 42 },
+    { sid: 'terminal', pos: new THREE.Vector3(2.6, 3.0, -2.0), mat: mats.neonCyan, seed: 43 },
+    { sid: 'market', pos: new THREE.Vector3(-2.4, 2.9, -2.0), mat: mats.neonOrange, seed: 44 },
+    { sid: 'cinema', pos: new THREE.Vector3(0, 3.2, -1.0), mat: mats.neonMagenta, seed: 45 },
+    { sid: 'boardwalk', pos: new THREE.Vector3(0, 3.0, -6.0), mat: mats.neonTeal, seed: 46 },
+    { sid: 'overpass', pos: new THREE.Vector3(0, 3.4, -3.0), mat: mats.neonPurple, seed: 47 },
+    { sid: 'courtyard', pos: new THREE.Vector3(0, 3.2, -6.0), mat: mats.neonTeal, seed: 48 },
+    { sid: 'gasstation', pos: new THREE.Vector3(0, 3.0, -1.0), mat: mats.neonYellow, seed: 49 },
+    { sid: 'konbini', pos: new THREE.Vector3(2.6, 3.0, -2.0), mat: mats.neonCyan, seed: 50 },
+  ];
+  for (const h of holoScenes) {
+    if (h.sid !== id) continue;
+    push(createHoverHoloPanel({ pos: h.pos, mat: h.mat, seed: h.seed }), 'props');
   }
 
   return (dt: number, elapsed: number) => {
