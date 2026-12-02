@@ -696,7 +696,7 @@ export function buildGarageWorld(
   buildLayerEdgeWireframes(surroundGroup, wireframeGroup, dynamicWireframes, 'surround', mats.wireframeLine);
   wireframeGroup.visible = false;
 
-  let carZ = -34;
+  let carZ = -26;
   let carSpin = 0;
   let walkPhase = 0;
   let lastWalkZ = -14;

@@ -381,9 +381,11 @@ export function buildZ30GuardBooth(
   g.surroundGroup.add(dropConduit);
 
   // --- CEILING: Single enclosed cold 4200K T8 fixture over bench ---
+  // Clone the shared lamp material so the brownout pulse never mutates the cached suite.
+  const tubeLampMat = hm.lamp4200K.clone();
   const { group: t8Fixture } = createEnclosedTubeFixture(hm, {
     length: 1.25,
-    lampMat: hm.lamp4200K,
+    lampMat: tubeLampMat,
     beamMat: hm.beamCold,
     beamHeight: 2.15,
     beamRadiusBottom: 1.15,
@@ -466,7 +468,7 @@ export function buildZ30GuardBooth(
     const tubeBlip = Math.sin(elapsed * 13.7) > 0.93 ? -0.24 : 0;
     const tubeLevel = Math.max(0.62, 0.96 + 0.04 * Math.sin(elapsed * 3.1) + tubeBlip);
     primaryLight.intensity = (primaryLight.userData.baseIntensity as number) * tubeLevel;
-    hm.lamp4200K.emissiveIntensity = 1.5 + tubeLevel * 0.6;
+    tubeLampMat.emissiveIntensity = 1.5 + tubeLevel * 0.6;
     // Very slight monitor scanline flux on the weak blue-white fill
     monitorSpill.intensity =
       (monitorSpill.userData.baseIntensity as number) * (0.94 + 0.06 * Math.sin(elapsed * 7.5));
@@ -717,9 +719,11 @@ export function buildZ32SharedBathroom(
   tubeSteady.position.set(-0.28, H, -0.95);
   g.focalGroup.add(tubeSteady);
 
+  // Clone the shared flicker-tube material so sputter only drives this scene's diffuser.
+  const flickerLampMat = hm.lamp4000KFlicker.clone();
   const { group: tubeFlicker, tubeMesh: flickerTubeMesh } = createEnclosedTubeFixture(hm, {
     length: 1.32,
-    lampMat: hm.lamp4000KFlicker,
+    lampMat: flickerLampMat,
   });
   tubeFlicker.rotation.y = Math.PI / 2;
   tubeFlicker.position.set(-0.28, H, 1.35);
@@ -817,7 +821,7 @@ export function buildZ32SharedBathroom(
       Math.sin(elapsed * 61.0 + 1.3) * 0.35 +
       Math.sin(elapsed * 7.3) * 0.2;
     const dropout = wave < -0.35 ? 0.14 : wave > 0.42 ? 1.0 : 0.78;
-    hm.lamp4000KFlicker.emissiveIntensity = 0.25 + dropout * 1.45;
+    flickerLampMat.emissiveIntensity = 0.25 + dropout * 1.45;
     flickerLight.intensity = (flickerLight.userData.baseIntensity as number) * (0.15 + dropout * 0.85);
 
     // Falling water droplets from the 3 taps
@@ -982,7 +986,7 @@ export function buildZ35TapeArchive(
   const spareBox = tagMesh(
     new THREE.Mesh(createChamferedBoxGeometry(0.36, 0.2, 0.28, 0.008), hm.tapeOlive),
   );
-  spareBox.position.set(0.42, 0.34, 0);
+  spareBox.position.set(0.42, 0.25, 0);
   benchGroup.add(spareBox);
   const spareReelA = createTapeReel(hm, 0.09);
   spareReelA.position.set(0.36, 0.46, 0.02);
@@ -1119,12 +1123,14 @@ export function buildZ35TapeArchive(
   g.surroundGroup.add(laggedPipe);
 
   // Hanging 2700K amber work lamp centered over the bench repair deck
+  // Clone the shared amber material so the tungsten hum dimming stays local.
+  const workLampMat = hm.lamp2700K.clone();
   const lampGroup = new THREE.Group();
   const cord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.92, 5), hm.concreteDark));
   cord.position.y = -0.46;
   const shade = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 10), hm.steelDarkRack));
   shade.position.y = -0.96;
-  const bulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 1), hm.lamp2700K), {
+  const bulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 1), workLampMat), {
     isEmissive: true,
   });
   bulb.position.y = -1.03;
@@ -1146,7 +1152,7 @@ export function buildZ35TapeArchive(
     const fb = tagMesh(
       new THREE.Mesh(createChamferedBoxGeometry(0.42, 0.3, 0.32, 0.01), floorBoxMats[bi]),
     );
-    fb.position.set((bi - 1) * 0.06, 0.15 + (bi === 2 ? 0.3 : 0), -bi * 0.04);
+    fb.position.set((bi - 1) * 0.06, bi === 2 ? 0.3 : 0, -bi * 0.04);
     fb.rotation.y = bi * 0.09;
     fb.castShadow = true;
     floorBoxes.add(fb);
@@ -1198,7 +1204,7 @@ export function buildZ35TapeArchive(
     const warmBlip = Math.sin(elapsed * 11.3) > 0.94 ? -0.18 : 0;
     const warmLevel = Math.max(0.72, 0.95 + 0.05 * Math.sin(elapsed * 4.2) + warmBlip);
     amberPrimary.intensity = (amberPrimary.userData.baseIntensity as number) * warmLevel;
-    hm.lamp2700K.emissiveIntensity = 1.6 + warmLevel * 0.55;
+    workLampMat.emissiveIntensity = 1.6 + warmLevel * 0.55;
   };
 
   return finalizeHorrorBundle(g, mats, update, {
@@ -1936,8 +1942,10 @@ export function buildZ40SpecimenRoom(
     new THREE.Mesh(createChamferedBoxGeometry(0.48, 0.42, 0.48, 0.015), hm.steelDarkRack),
   );
   hoodDuct.position.y = H - 0.42;
+  // Clone the shared hood-lamp material so the mains-hum dip only affects this fixture.
+  const hoodLampMat = hm.lamp4500KGreen.clone();
   const hoodLamp = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(1.18, 0.045, 0.14, 0.012), hm.lamp4500KGreen),
+    new THREE.Mesh(createChamferedBoxGeometry(1.18, 0.045, 0.14, 0.012), hoodLampMat),
     { isEmissive: true },
   );
   hoodLamp.position.y = H - 0.71;
@@ -1999,7 +2007,7 @@ export function buildZ40SpecimenRoom(
     const hoodBlip = Math.sin(elapsed * 14.2) > 0.94 ? -0.2 : 0;
     const hoodLevel = Math.max(0.7, 0.94 + 0.06 * Math.sin(elapsed * 5.4) + hoodBlip);
     hoodPrimary.intensity = (hoodPrimary.userData.baseIntensity as number) * hoodLevel;
-    hm.lamp4500KGreen.emissiveIntensity = 1.5 + hoodLevel * 0.55;
+    hoodLampMat.emissiveIntensity = 1.5 + hoodLevel * 0.55;
   };
 
   return finalizeHorrorBundle(g, mats, update, {
@@ -2179,6 +2187,8 @@ export function buildZ43ObservationCorridor(
 
   // --- EAST WALL: 5 recessed wall lamp slots + faint floor reflections + small wall-mounted graphic record board ---
   const slotAngles = [-0.21, -0.105, 0, 0.105, 0.21];
+  // Clone the shared slot-lamp material so the voltage dip stays inside this corridor.
+  const slotLampMat = hm.lampWallSlot.clone();
   for (let i = 0; i < slotAngles.length; i++) {
     const th = slotAngles[i];
     const [sx, sz] = arcPoint(rOut - 0.02, th);
@@ -2187,7 +2197,7 @@ export function buildZ43ObservationCorridor(
     );
     slotFrame.position.set(sx, 1.38, sz);
     slotFrame.rotation.y = -th;
-    const slotLamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.32, 0.09), hm.lampWallSlot), {
+    const slotLamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.32, 0.09), slotLampMat), {
       isEmissive: true,
     });
     slotLamp.position.set(sx - 0.02, 1.59, sz);
@@ -2211,7 +2221,7 @@ export function buildZ43ObservationCorridor(
     const [clx, clz] = arcPoint(rMid, th);
     const cRecess = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 10), hm.steelDarkRack));
     cRecess.position.set(clx, H - 0.015, clz);
-    const cGlow = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.028, 10), hm.lampWallSlot), {
+    const cGlow = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.028, 10), slotLampMat), {
       isEmissive: true,
     });
     cGlow.position.set(clx, H - 0.02, clz);
@@ -2421,7 +2431,7 @@ export function buildZ43ObservationCorridor(
     const slotBlip = Math.sin(elapsed * 10.6) > 0.95 ? -0.18 : 0;
     const slotLevel = Math.max(0.7, 0.93 + 0.07 * Math.sin(elapsed * 2.2) + slotBlip);
     slotLightA.intensity = (slotLightA.userData.baseIntensity as number) * slotLevel;
-    hm.lampWallSlot.emissiveIntensity = 1.05 + slotLevel * 0.45;
+    slotLampMat.emissiveIntensity = 1.05 + slotLevel * 0.45;
   };
 
   return finalizeHorrorBundle(g, mats, update, {

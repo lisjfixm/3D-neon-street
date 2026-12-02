@@ -159,10 +159,10 @@ function createMarketPushcart(mats: SceneMaterialLibrary): THREE.Group {
 function createStreetBin(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
   const body = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.42, 0.6, 0.42, 0.04), mats.metalPole));
-  body.position.y = 0.3;
+  body.position.y = 0;
   body.castShadow = true;
   const lid = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.47, 0.08, 0.47, 0.03), mats.wallDarkB));
-  lid.position.y = 0.64;
+  lid.position.y = 0.6;
   const accent = tagMesh(
     new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 0.06), mats.containerTeal),
     { isEmissive: true },
@@ -1217,9 +1217,10 @@ export function buildStreetWorld(
 
   // --- Distant blinking aviation-style beacons perched on far skyline towers ---
   const streetBeacons: Array<{ mesh: THREE.Mesh; speed: number; phase: number }> = [];
+  // Heights sit just above the matching distant tower roofs (stories 9 flat ≈ 32.6m, stories 10 stepped ≈ 38.8m)
   const beaconSpecs: Array<{ x: number; y: number; z: number; mat: THREE.MeshStandardMaterial; speed: number; phase: number }> = [
-    { x: -19, y: 12.6, z: -64, mat: mats.neonMagenta, speed: 1.3, phase: 0.2 },
-    { x: 9, y: 13.6, z: -66, mat: mats.neonCyan, speed: 1.05, phase: 2.4 },
+    { x: -19, y: 33.3, z: -64, mat: mats.neonMagenta, speed: 1.3, phase: 0.2 },
+    { x: 9, y: 39.5, z: -66, mat: mats.neonCyan, speed: 1.05, phase: 2.4 },
   ];
   for (const b of beaconSpecs) {
     const beacon = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), b.mat), {

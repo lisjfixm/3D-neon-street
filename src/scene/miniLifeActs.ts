@@ -26,6 +26,7 @@ export interface PacerOptions {
 export function createPacer(mats: SceneMaterialLibrary, opts: PacerOptions): ActHandle {
   const ped = createScalePedestrian(mats, opts.dark ?? false);
   const group = new THREE.Group();
+  group.userData.isDynamic = true;
   group.add(ped);
   const from = opts.from.clone();
   const to = opts.to.clone();
@@ -62,6 +63,7 @@ export interface BoatOptions {
 
 export function createBobbingBoat(mats: SceneMaterialLibrary, opts: BoatOptions): ActHandle {
   const group = new THREE.Group();
+  group.userData.isDynamic = true;
   const scale = opts.scale ?? 1;
   const seed = opts.seed ?? 0;
 
@@ -95,6 +97,7 @@ export function createLanternString(
   opts: { from: THREE.Vector3; to: THREE.Vector3; count?: number; seed?: number },
 ): ActHandle {
   const group = new THREE.Group();
+  group.userData.isDynamic = true;
   const count = opts.count ?? 6;
   const seed = opts.seed ?? 0;
   const from = opts.from.clone();

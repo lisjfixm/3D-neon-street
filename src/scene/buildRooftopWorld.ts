@@ -1452,6 +1452,8 @@ export function buildRooftopWorld(
   for (const planter of [planter1, planter2, planter4, planter5]) {
     planter.traverse((child) => {
       if (child instanceof THREE.Mesh && leafMats.has(child.material as THREE.Material)) {
+        // Keep animated foliage out of the static batching so its per-frame sway survives
+        child.userData.isDynamic = true;
         swayLeaves.push({
           obj: child,
           baseZ: child.rotation.z,

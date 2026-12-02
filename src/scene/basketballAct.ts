@@ -46,6 +46,7 @@ interface Player {
   pos: THREE.Vector3;
   home: THREE.Vector3;
   cutSpot: THREE.Vector3;
+  exitTarget: THREE.Vector3;
   facing: number;
   walkPhase: number;
   active: boolean;
@@ -133,6 +134,7 @@ function createPlayer(
     pos: home.clone(),
     home: home.clone(),
     cutSpot: cutSpot.clone(),
+    exitTarget: new THREE.Vector3(),
     facing: 0,
     walkPhase: 0,
     active: false,
@@ -310,7 +312,8 @@ export function createBasketballMatch(
 
   const ball: BallRuntime = {
     mesh: ballMesh,
-    pos: centreCourt.clone(),
+    // Resting centre keeps the ball radius (0.18) above the floor, not sunk into it.
+    pos: new THREE.Vector3(centreCourt.x, groundY + 0.18, centreCourt.z),
     vel: new THREE.Vector3(),
     state: 'ground',
     passT: 0,
@@ -344,11 +347,15 @@ export function createBasketballMatch(
   const setPhase = (next: Phase) => {
     // Leave the old squad, bring the new one in from the sideline.
     for (const p of players) {
+      // Fix the exit/entry sideline once at the switch, so the live position
+      // never flips the target between the two exits mid-walk.
+      const exit = p.home.z < 0 ? exitNear : exitFar;
+      p.exitTarget.copy(exit);
       if (p.squad === next) {
         p.active = true;
         p.leaving = false;
         p.group.visible = true;
-        p.pos.copy(p.home.z < 0 ? exitNear : exitFar);
+        p.pos.copy(exit);
         p.mode = 'walk';
         p.modeHold = 0;
       } else if (p.active) {
@@ -366,7 +373,7 @@ export function createBasketballMatch(
     }
     possessionTimer = 0;
     ball.state = 'ground';
-    ball.pos.copy(centreCourt);
+    ball.pos.set(centreCourt.x, groundY + 0.18, centreCourt.z);
     ball.vel.set(0, 0, 0);
     ball.passTarget = null;
     phase = next;
@@ -425,9 +432,15 @@ export function createBasketballMatch(
     defender.modeHold = SHOT_DURATION;
   };
 
-  const updatePlayerTransform = (p: Player, dt: number, target: THREE.Vector3, facingTarget: number) => {
+  const updatePlayerTransform = (
+    p: Player,
+    dt: number,
+    target: THREE.Vector3,
+    facingTarget: number,
+    clampTarget = true,
+  ) => {
     _v1.copy(target);
-    clampCourt(_v1);
+    if (clampTarget) clampCourt(_v1);
     const prevX = p.pos.x;
     const prevZ = p.pos.z;
     p.pos.x = damp(p.pos.x, _v1.x, 6, dt);
@@ -476,7 +489,7 @@ export function createBasketballMatch(
         handler.dribbleCycle = dribbleCycle;
         ball.pos.set(
           handler.pos.x + 0.22,
-          groundY + 0.14 + dribbleCycle * 0.34,
+          groundY + 0.18 + dribbleCycle * 0.34,
           handler.pos.z + 0.05,
         );
         // After carrying the ball up, take the jumper.
@@ -551,7 +564,7 @@ export function createBasketballMatch(
       const opening = ball.state === 'ground';
 
       if (p.leaving) {
-        target = p.pos.z < 0 ? exitNear : exitFar;
+        target = p.exitTarget;
         facing = Math.atan2(target.x - p.pos.x, target.z - p.pos.z);
         roleMode = 'walk';
       } else if (opening) {
@@ -627,7 +640,7 @@ export function createBasketballMatch(
         p.mode === 'pass' || p.mode === 'catch' || p.mode === 'shoot' || p.mode === 'contest';
       if (p.modeHold <= 0 || !transient) p.mode = roleMode;
 
-      const speed = updatePlayerTransform(p, dt, target, facing);
+      const speed = updatePlayerTransform(p, dt, target, facing, !p.leaving);
       applyPlayerPose(p, p.mode, speed, dt, elapsed);
 
       // Hide players who walked off the court.
@@ -649,8 +662,8 @@ export function createBasketballMatch(
           _v1.normalize().multiplyScalar((PLAYER_SPACING - dist) * 0.5);
           a.pos.sub(_v1);
           b.pos.add(_v1);
-          clampCourt(a.pos);
-          clampCourt(b.pos);
+          if (!a.leaving) clampCourt(a.pos);
+          if (!b.leaving) clampCourt(b.pos);
           a.group.position.set(a.pos.x, groundY, a.pos.z);
           b.group.position.set(b.pos.x, groundY, b.pos.z);
         }
@@ -682,6 +695,8 @@ export function createBasketballMatch(
       } else {
         b.vel.set(0, 0, 0);
         b.state = 'ground';
+        b.pos.x = THREE.MathUtils.clamp(b.pos.x, courtMinX, courtMaxX);
+        b.pos.z = THREE.MathUtils.clamp(b.pos.z, courtMinZ, courtMaxZ);
         return true;
       }
     }

@@ -3,7 +3,6 @@ import { SceneMaterialLibrary } from './materials';
 import { STORY_HEIGHT } from './streetCurve';
 import { DynamicWireframeItem, WorldSceneBundle } from './types';
 import {
-  PedestrianRig,
   addContactShadow,
   addSkyMoonCloudsBirds,
   animateCarRig,
@@ -15,6 +14,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import type { PedestrianRig } from './geometryBuilders';
 import { createLanternString, createPacer, ActHandle } from './miniLifeActs';
 
 const RAILING_HEIGHT = 1.02;

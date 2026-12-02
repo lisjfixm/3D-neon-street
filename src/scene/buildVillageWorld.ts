@@ -335,6 +335,7 @@ function createPennantLine(
   opts: { from: THREE.Vector3; to: THREE.Vector3; count: number },
 ): { group: THREE.Group; flags: THREE.Mesh[] } {
   const group = new THREE.Group();
+  group.userData.isDynamic = true; // Pennants sway in the breeze; keep local wireframe in sync
   const flags: THREE.Mesh[] = [];
   const from = opts.from.clone();
   const to = opts.to.clone();
