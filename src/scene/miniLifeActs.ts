@@ -208,6 +208,107 @@ export function createHoverHoloPanel(opts: HoloPanelOptions): ActHandle {
   return { group, update };
 }
 
+/** A small surveillance drone that hovers in a slow patrol orbit with spinning rotors. */
+export interface HoverDroneOptions {
+  pos: THREE.Vector3;
+  radius?: number;
+  orbitSpeed?: number;
+  seed?: number;
+  scale?: number;
+}
+
+export function createHoverDrone(mats: SceneMaterialLibrary, opts: HoverDroneOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const radius = opts.radius ?? 1.1;
+  const orbitSpeed = opts.orbitSpeed ?? 0.35;
+  const s = opts.scale ?? 1;
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.34 * s, 0.14 * s, 0.3 * s), mats.metalPole);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.12 * s, 0.1, 0.12 * s), mats.neonTeal);
+  nose.position.set(0, 0.01, 0.18 * s);
+  group.add(body, nose);
+
+  const rotors: THREE.Group[] = [];
+  const armGeo = new THREE.BoxGeometry(0.4 * s, 0.03 * s, 0.03 * s);
+  const rotorGeo = new THREE.BoxGeometry(0.3 * s, 0.012 * s, 0.05 * s);
+  const armPositions: Array<[number, number, number]> = [
+    [0.16 * s, 0, 0.14 * s],
+    [-0.16 * s, 0, 0.14 * s],
+    [0.16 * s, 0, -0.14 * s],
+    [-0.16 * s, 0, -0.14 * s],
+  ];
+  for (const [ax, ay, az] of armPositions) {
+    const arm = new THREE.Mesh(armGeo, mats.metalPole);
+    arm.position.set(ax, ay, az);
+    arm.rotation.y = ax > 0 ? Math.PI / 4 : -Math.PI / 4;
+    const rotor = new THREE.Group();
+    rotor.position.set(ax * 1.35, 0.04 * s, az * 1.35);
+    rotor.add(new THREE.Mesh(rotorGeo, mats.tireDark));
+    group.add(arm, rotor);
+    rotors.push(rotor);
+  }
+
+  const base = opts.pos.clone();
+  const update = (_dt: number, elapsed: number) => {
+    const ang = elapsed * orbitSpeed + seed;
+    group.position.set(
+      base.x + Math.cos(ang) * radius,
+      base.y + Math.sin(elapsed * 1.1 + seed) * 0.08,
+      base.z + Math.sin(ang) * radius,
+    );
+    group.rotation.y = -ang;
+    for (const rotor of rotors) rotor.rotation.y = elapsed * 28 + seed;
+  };
+
+  return { group, update };
+}
+
+/** A tethered cluster of faceted balloons swaying gently above an anchor point. */
+export interface BalloonClusterOptions {
+  pos: THREE.Vector3;
+  mat: THREE.MeshStandardMaterial;
+  seed?: number;
+  count?: number;
+  floatHeight?: number;
+}
+
+export function createBalloonCluster(mats: SceneMaterialLibrary, opts: BalloonClusterOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const count = opts.count ?? 3;
+  const floatH = opts.floatHeight ?? 1.7;
+  const balloons: Array<{ mesh: THREE.Mesh; phase: number }> = [];
+
+  for (let i = 0; i < count; i++) {
+    const ang = (i / count) * Math.PI * 2;
+    const off = new THREE.Vector3(Math.cos(ang) * 0.18, 0, Math.sin(ang) * 0.18);
+    const balloon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), opts.mat);
+    balloon.position.set(off.x, floatH + (i % 2) * 0.12, off.z);
+    const string = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.008, floatH, 4),
+      mats.metalPole,
+    );
+    string.position.set(off.x * 0.5, floatH * 0.5, off.z * 0.5);
+    group.add(balloon, string);
+    balloons.push({ mesh: balloon, phase: seed + i * 0.7 });
+  }
+
+  const base = opts.pos.clone();
+  const update = (_dt: number, elapsed: number) => {
+    group.position.copy(base);
+    group.rotation.z = Math.sin(elapsed * 0.7 + seed) * 0.06;
+    group.rotation.x = Math.cos(elapsed * 0.55 + seed) * 0.05;
+    for (const b of balloons) {
+      b.mesh.position.y = floatH + Math.sin(elapsed * 1.2 + b.phase) * 0.05;
+    }
+  };
+
+  return { group, update };
+}
+
 /** Tiny swaying string of facet lanterns strung between two points. */
 export interface LanternStringOptions {
   from: THREE.Vector3;
@@ -314,9 +415,7 @@ export function attachMiniLife(
   // --- New micro-life: sky flybys, idle bystanders, hovering holo panels ---
   const birdScenes: Array<[SceneId, THREE.Vector3, number, number, number, number]> = [
     ['rooftop', new THREE.Vector3(0, 7.5, -10), 16, 1.2, 24, 11],
-    ['canal', new THREE.Vector3(0, 5.5, -10), 18, 1.0, 21, 12],
     ['dock', new THREE.Vector3(0, 6.0, -12), 20, 1.1, 23, 13],
-    ['boardwalk', new THREE.Vector3(0, 6.5, -14), 22, 1.2, 25, 14],
     ['riverside', new THREE.Vector3(0, 5.5, -12), 18, 1.0, 20, 15],
     ['village', new THREE.Vector3(0, 6.0, -10), 18, 1.1, 24, 16],
     ['station', new THREE.Vector3(0, 6.5, -12), 16, 0.9, 22, 17],
@@ -380,6 +479,42 @@ export function attachMiniLife(
   for (const h of holoScenes) {
     if (h.sid !== id) continue;
     push(createHoverHoloPanel({ pos: h.pos, mat: h.mat, seed: h.seed }), 'props');
+  }
+
+  const droneScenes: Array<{
+    sid: SceneId;
+    pos: THREE.Vector3;
+    seed: number;
+  }> = [
+    { sid: 'street', pos: new THREE.Vector3(0, 2.4, -2.0), seed: 61 },
+    { sid: 'skybar', pos: new THREE.Vector3(0, 2.6, -2.0), seed: 62 },
+    { sid: 'terminal', pos: new THREE.Vector3(2.2, 2.6, -2.0), seed: 63 },
+    { sid: 'overpass', pos: new THREE.Vector3(0, 3.0, -2.0), seed: 64 },
+    { sid: 'garage', pos: new THREE.Vector3(-1.5, 2.4, -2.0), seed: 65 },
+    { sid: 'gasstation', pos: new THREE.Vector3(0, 2.6, -1.0), seed: 66 },
+    { sid: 'konbini', pos: new THREE.Vector3(2.2, 2.9, -1.6), seed: 67 },
+    { sid: 'market', pos: new THREE.Vector3(-2.2, 2.4, -1.6), seed: 68 },
+  ];
+  for (const d of droneScenes) {
+    if (d.sid !== id) continue;
+    push(createHoverDrone(mats, { pos: d.pos, seed: d.seed }), 'props');
+  }
+
+  const balloonScenes: Array<{
+    sid: SceneId;
+    pos: THREE.Vector3;
+    mat: THREE.MeshStandardMaterial;
+    seed: number;
+  }> = [
+    { sid: 'market', pos: new THREE.Vector3(-2.6, ground, 2.0), mat: mats.neonMagenta, seed: 71 },
+    { sid: 'village', pos: new THREE.Vector3(2.6, ground, 2.0), mat: mats.neonYellow, seed: 72 },
+    { sid: 'cinema', pos: new THREE.Vector3(2.6, ground, 2.0), mat: mats.neonCyan, seed: 73 },
+    { sid: 'street', pos: new THREE.Vector3(2.6, ground, 2.2), mat: mats.neonOrange, seed: 74 },
+    { sid: 'riverside', pos: new THREE.Vector3(-2.6, ground, 2.0), mat: mats.neonYellow, seed: 75 },
+  ];
+  for (const b of balloonScenes) {
+    if (b.sid !== id) continue;
+    push(createBalloonCluster(mats, { pos: b.pos, mat: b.mat, seed: b.seed }), 'props');
   }
 
   return (dt: number, elapsed: number) => {
