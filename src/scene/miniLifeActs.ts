@@ -757,6 +757,216 @@ export function createPaperScraps(mats: SceneMaterialLibrary, opts: PaperScrapsO
   return { group, update };
 }
 
+/** A small luggage cart rolling back and forth along a platform, wheels spinning. */
+export interface LuggageCartOptions {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  period?: number;
+  seed?: number;
+}
+
+export function createLuggageCart(mats: SceneMaterialLibrary, opts: LuggageCartOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const period = opts.period ?? 12;
+  const from = opts.from.clone();
+  const to = opts.to.clone();
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.7), mats.metalPole);
+  body.position.y = 0.38;
+  const caseBox = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.5), mats.containerRust);
+  caseBox.position.y = 0.72;
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.06), mats.metalPole);
+  handle.position.set(0, 0.6, -0.38);
+  const wheelGeo = new THREE.TorusGeometry(0.12, 0.03, 6, 10);
+  const wheels: THREE.Mesh[] = [];
+  for (const wx of [-0.22, 0.22]) {
+    const wheel = new THREE.Mesh(wheelGeo, mats.tireDark);
+    wheel.position.set(wx, 0.12, 0.28);
+    group.add(wheel);
+    wheels.push(wheel);
+  }
+  group.add(body, caseBox, handle);
+
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const baseFacing = Math.atan2(dir.x, dir.z);
+  const update = (_dt: number, elapsed: number) => {
+    const raw = ((elapsed + seed * period) / period) % 2;
+    const s = raw < 1 ? raw : 2 - raw;
+    const goingTo = raw < 1;
+    group.position.lerpVectors(from, to, s);
+    group.rotation.y = goingTo ? baseFacing : baseFacing + Math.PI;
+    const spin = elapsed * (goingTo ? 1 : -1) * 2.4;
+    for (const wheel of wheels) wheel.rotation.x = spin;
+  };
+
+  return { group, update };
+}
+
+/** A rooftop radar mast whose sweep arm rotates horizontally with a glowing tip. */
+export interface RadarSweepOptions {
+  pos: THREE.Vector3;
+  seed?: number;
+  speed?: number;
+  scale?: number;
+}
+
+export function createRadarSweep(mats: SceneMaterialLibrary, opts: RadarSweepOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const speed = opts.speed ?? 1.2;
+  const s = opts.scale ?? 1;
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.3 * s, 0.16 * s, 0.3 * s), mats.ductMetal);
+  base.position.y = 0.08 * s;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.07 * s, 0.7 * s, 6), mats.metalPole);
+  pole.position.y = 0.5 * s;
+  const rotor = new THREE.Group();
+  rotor.position.y = 0.88 * s;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7 * s, 0.04 * s, 0.08 * s), mats.metalPole);
+  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.07 * s, 0), mats.neonCyan);
+  tip.position.x = 0.36 * s;
+  rotor.add(arm, tip);
+  group.add(base, pole, rotor);
+  group.position.copy(opts.pos);
+
+  const update = (_dt: number, elapsed: number) => {
+    rotor.rotation.y = elapsed * speed + seed;
+  };
+
+  return { group, update };
+}
+
+/** A channel buoy bobbing and tilting on the water with a glowing beacon top. */
+export interface ChannelBuoyOptions {
+  base: THREE.Vector3;
+  seed?: number;
+  mat?: THREE.MeshStandardMaterial;
+}
+
+export function createChannelBuoy(mats: SceneMaterialLibrary, opts: ChannelBuoyOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.4, 8), opts.mat ?? mats.bargeHull);
+  hull.position.y = 0.16;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 5), mats.metalPole);
+  mast.position.y = 0.5;
+  const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mats.neonOrange);
+  beacon.position.y = 0.72;
+  group.add(hull, mast, beacon);
+
+  const base = opts.base.clone();
+  const update = (_dt: number, elapsed: number) => {
+    const wave = Math.sin(elapsed * 0.9 + seed);
+    const wave2 = Math.cos(elapsed * 0.65 + seed * 1.2);
+    group.position.set(base.x, base.y + wave * 0.07, base.z + wave2 * 0.12);
+    group.rotation.z = wave * 0.08;
+    group.rotation.x = wave2 * 0.06;
+    beacon.scale.setScalar(1 + Math.sin(elapsed * 2.2 + seed) * 0.18);
+  };
+
+  return { group, update };
+}
+
+/** A freestanding vertical neon sign disc that spins slowly on its mount. */
+export interface RotatingNeonSignOptions {
+  pos: THREE.Vector3;
+  mat: THREE.MeshStandardMaterial;
+  seed?: number;
+  speed?: number;
+}
+
+export function createRotatingNeonSign(mats: SceneMaterialLibrary, opts: RotatingNeonSignOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const speed = opts.speed ?? 0.7;
+
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), mats.metalPole);
+  post.position.y = 0.7;
+  const spinner = new THREE.Group();
+  spinner.position.y = 1.5;
+  const panelA = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.05), opts.mat);
+  const panelB = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.5), opts.mat);
+  spinner.add(panelA, panelB);
+  group.add(post, spinner);
+  group.position.copy(opts.pos);
+
+  const update = (_dt: number, elapsed: number) => {
+    spinner.rotation.y = elapsed * speed + seed;
+  };
+
+  return { group, update };
+}
+
+/** A hanging potted plant suspended from a point, swaying gently in the breeze. */
+export interface HangingPlantOptions {
+  pos: THREE.Vector3;
+  seed?: number;
+}
+
+export function createHangingPlant(mats: SceneMaterialLibrary, opts: HangingPlantOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+
+  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.4, 4), mats.metalPole);
+  chain.position.y = -0.2;
+  const pot = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.3), mats.woodBrown);
+  pot.position.y = -0.52;
+  const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), mats.plantLeafGreen);
+  foliage.position.y = -0.78;
+  group.add(chain, pot, foliage);
+  group.position.copy(opts.pos);
+
+  const update = (_dt: number, elapsed: number) => {
+    group.rotation.z = Math.sin(elapsed * 0.9 + seed) * 0.09;
+    group.rotation.x = Math.cos(elapsed * 0.7 + seed) * 0.06;
+  };
+
+  return { group, update };
+}
+
+/** A small pigeon pecking and hopping on the pavement in a slow idle loop. */
+export interface PigeonOptions {
+  pos: THREE.Vector3;
+  seed?: number;
+  mat?: THREE.MeshStandardMaterial;
+}
+
+export function createPigeon(mats: SceneMaterialLibrary, opts: PigeonOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const bodyMat = opts.mat ?? mats.pedestrianDark;
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.22), bodyMat);
+  body.position.y = 0.12;
+  const head = new THREE.Group();
+  head.position.set(0, 0.22, 0.1);
+  const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), bodyMat);
+  head.add(headBox);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.12), bodyMat);
+  tail.position.set(0, 0.14, -0.16);
+  group.add(body, head, tail);
+  group.position.copy(opts.pos);
+
+  const update = (_dt: number, elapsed: number) => {
+    const t = elapsed + seed * 3;
+    const peck = Math.max(0, Math.sin(t * 1.6));
+    head.rotation.x = peck * 0.7;
+    const hop = Math.max(0, Math.sin(t * 0.9)) ** 3;
+    group.position.y = opts.pos.y + hop * 0.08;
+    group.rotation.y = Math.sin(t * 0.4) * 0.3;
+  };
+
+  return { group, update };
+}
+
 /** Tiny swaying string of facet lanterns strung between two points. */
 export interface LanternStringOptions {
   from: THREE.Vector3;
@@ -1095,6 +1305,75 @@ export function attachMiniLife(
   for (const s of scrapScenes) {
     if (s.sid !== id) continue;
     push(createPaperScraps(mats, { pos: s.pos, seed: s.seed }), 'ground');
+  }
+
+  const cartScenes: Array<{ sid: SceneId; from: THREE.Vector3; to: THREE.Vector3; seed: number }> = [
+    { sid: 'terminal', from: new THREE.Vector3(2.0, 0, -2.0), to: new THREE.Vector3(2.0, 0, -8.0), seed: 191 },
+    { sid: 'garage', from: new THREE.Vector3(-3.0, 0, 4.0), to: new THREE.Vector3(3.0, 0, 4.0), seed: 192 },
+    { sid: 'konbini', from: new THREE.Vector3(-1.6, ground, 2.6), to: new THREE.Vector3(1.6, ground, 2.6), seed: 193 },
+    { sid: 'market', from: new THREE.Vector3(-2.4, ground, 1.0), to: new THREE.Vector3(2.4, ground, 1.0), seed: 194 },
+  ];
+  for (const c of cartScenes) {
+    if (c.sid !== id) continue;
+    push(createLuggageCart(mats, { from: c.from, to: c.to, seed: c.seed }), 'ground');
+  }
+
+  const radarScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'rooftop', pos: new THREE.Vector3(-4.0, 0.02, -4.0), seed: 201 },
+    { sid: 'overpass', pos: new THREE.Vector3(4.0, 4.6, 0.0), seed: 202 },
+    { sid: 'dock', pos: new THREE.Vector3(6.0, 1.66, -4.0), seed: 203 },
+    { sid: 'skybar', pos: new THREE.Vector3(3.0, 0.2, -1.5), seed: 204 },
+  ];
+  for (const r of radarScenes) {
+    if (r.sid !== id) continue;
+    push(createRadarSweep(mats, { pos: r.pos, seed: r.seed }), 'props');
+  }
+
+  const buoyScenes: Array<{ sid: SceneId; base: THREE.Vector3; seed: number }> = [
+    { sid: 'canal', base: new THREE.Vector3(-3.0, 0.1, -8.0), seed: 211 },
+    { sid: 'dock', base: new THREE.Vector3(-3.0, 0.1, -9.0), seed: 212 },
+    { sid: 'boardwalk', base: new THREE.Vector3(3.0, 0.1, -14.0), seed: 213 },
+    { sid: 'riverside', base: new THREE.Vector3(7.0, 0.0, -10.0), seed: 214 },
+  ];
+  for (const b of buoyScenes) {
+    if (b.sid !== id) continue;
+    push(createChannelBuoy(mats, { base: b.base, seed: b.seed }), 'ground');
+  }
+
+  const signScenes: Array<{ sid: SceneId; pos: THREE.Vector3; mat: THREE.MeshStandardMaterial; seed: number }> = [
+    { sid: 'street', pos: new THREE.Vector3(-3.4, ground, 0.5), mat: mats.neonMagenta, seed: 221 },
+    { sid: 'konbini', pos: new THREE.Vector3(2.8, ground, 1.0), mat: mats.neonCyan, seed: 222 },
+    { sid: 'cinema', pos: new THREE.Vector3(-3.2, ground, 1.6), mat: mats.neonMagenta, seed: 223 },
+    { sid: 'market', pos: new THREE.Vector3(2.6, ground, -2.0), mat: mats.neonOrange, seed: 224 },
+    { sid: 'gasstation', pos: new THREE.Vector3(-3.4, 0.02, 0.5), mat: mats.neonCyan, seed: 225 },
+  ];
+  for (const s of signScenes) {
+    if (s.sid !== id) continue;
+    push(createRotatingNeonSign(mats, { pos: s.pos, mat: s.mat, seed: s.seed }), 'props');
+  }
+
+  const hangPlantScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'skybar', pos: new THREE.Vector3(-3.0, 2.2, -1.2), seed: 231 },
+    { sid: 'courtyard', pos: new THREE.Vector3(-2.6, 2.6, -2.0), seed: 232 },
+    { sid: 'cinema', pos: new THREE.Vector3(3.0, 2.6, 0.0), seed: 233 },
+    { sid: 'market', pos: new THREE.Vector3(-2.8, 2.4, 1.0), seed: 234 },
+    { sid: 'village', pos: new THREE.Vector3(-2.4, 2.4, 0.0), seed: 235 },
+  ];
+  for (const h of hangPlantScenes) {
+    if (h.sid !== id) continue;
+    push(createHangingPlant(mats, { pos: h.pos, seed: h.seed }), 'props');
+  }
+
+  const pigeonScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'street', pos: new THREE.Vector3(1.8, ground, -1.6), seed: 241 },
+    { sid: 'dock', pos: new THREE.Vector3(6.5, 1.66, 4.0), seed: 242 },
+    { sid: 'market', pos: new THREE.Vector3(1.6, ground, 2.2), seed: 243 },
+    { sid: 'courtyard', pos: new THREE.Vector3(2.2, ground, 2.4), seed: 244 },
+    { sid: 'station', pos: new THREE.Vector3(2.6, ground, -2.0), seed: 245 },
+  ];
+  for (const p of pigeonScenes) {
+    if (p.sid !== id) continue;
+    push(createPigeon(mats, { pos: p.pos, seed: p.seed }), 'ground');
   }
 
   return (dt: number, elapsed: number) => {
