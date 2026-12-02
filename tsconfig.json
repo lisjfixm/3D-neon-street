@@ -13,6 +13,8 @@
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "isolatedModules": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "moduleDetection": "force",
     "allowJs": true,
     "jsx": "react-jsx",

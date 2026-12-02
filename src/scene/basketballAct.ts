@@ -77,7 +77,6 @@ interface BallRuntime {
 }
 
 const _v1 = new THREE.Vector3();
-const _v2 = new THREE.Vector3();
 
 const ONE_DURATION = 18;
 const FIVE_DURATION = 45;
