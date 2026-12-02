@@ -309,6 +309,454 @@ export function createBalloonCluster(mats: SceneMaterialLibrary, opts: BalloonCl
   return { group, update };
 }
 
+/** A seated low-poly cat that breathes, swishes its tail and slowly looks around. */
+export interface SittingCatOptions {
+  pos: THREE.Vector3;
+  facing?: number;
+  seed?: number;
+  mat?: THREE.MeshStandardMaterial;
+}
+
+export function createSittingCat(mats: SceneMaterialLibrary, opts: SittingCatOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const bodyMat = opts.mat ?? mats.burlapTan;
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.26), bodyMat);
+  body.position.y = 0.15;
+  const head = new THREE.Group();
+  head.position.set(0, 0.34, 0.06);
+  const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), bodyMat);
+  const earL = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.09, 4), bodyMat);
+  earL.position.set(-0.06, 0.12, 0);
+  const earR = earL.clone();
+  earR.position.x = 0.06;
+  head.add(headBox, earL, earR);
+
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.14, -0.14);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.26, 4), bodyMat);
+  tail.position.z = -0.08;
+  tail.rotation.x = -0.7;
+  tailPivot.add(tail);
+
+  group.add(body, head, tailPivot);
+  group.position.copy(opts.pos);
+  group.rotation.y = opts.facing ?? 0;
+
+  const update = (_dt: number, elapsed: number) => {
+    tailPivot.rotation.y = Math.sin(elapsed * 1.6 + seed) * 0.5;
+    head.rotation.y = Math.sin(elapsed * 0.5 + seed) * 0.35;
+    body.scale.y = 1 + Math.sin(elapsed * 1.3 + seed) * 0.03;
+  };
+
+  return { group, update };
+}
+
+/** A parked bicycle gently rocking on its kickstand, wheels and frame in low-poly blocks. */
+export interface ParkedBikeOptions {
+  pos: THREE.Vector3;
+  facing?: number;
+  seed?: number;
+}
+
+export function createParkedBike(mats: SceneMaterialLibrary, opts: ParkedBikeOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+
+  const wheelGeo = new THREE.TorusGeometry(0.32, 0.035, 6, 12);
+  const wheelL = new THREE.Mesh(wheelGeo, mats.tireDark);
+  wheelL.position.set(-0.34, 0.32, 0);
+  const wheelR = new THREE.Mesh(wheelGeo, mats.tireDark);
+  wheelR.position.set(0.34, 0.32, 0);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.06), mats.metalPole);
+  frame.position.y = 0.42;
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.08), mats.tireDark);
+  seat.position.set(-0.12, 0.6, 0);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.22), mats.metalPole);
+  bar.position.set(0.3, 0.58, 0);
+  group.add(wheelL, wheelR, frame, seat, bar);
+
+  group.position.copy(opts.pos);
+  group.rotation.y = opts.facing ?? 0;
+  const baseRock = 0;
+
+  const update = (_dt: number, elapsed: number) => {
+    group.rotation.z = baseRock + Math.sin(elapsed * 0.8 + seed) * 0.03;
+  };
+
+  return { group, update };
+}
+
+/** A small vent fan whose three blades spin on a fixed housing. */
+export interface VentFanOptions {
+  pos: THREE.Vector3;
+  seed?: number;
+  speed?: number;
+  scale?: number;
+}
+
+export function createVentFan(mats: SceneMaterialLibrary, opts: VentFanOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const speed = opts.speed ?? 6;
+  const s = opts.scale ?? 1;
+
+  const housing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24 * s, 0.24 * s, 0.08 * s, 8),
+    mats.ductMetal,
+  );
+  const rotor = new THREE.Group();
+  const bladeGeo = new THREE.BoxGeometry(0.06 * s, 0.02 * s, 0.34 * s);
+  for (let i = 0; i < 3; i++) {
+    const blade = new THREE.Mesh(bladeGeo, mats.metalPole);
+    blade.rotation.y = (i / 3) * Math.PI * 2;
+    blade.position.z = 0.12 * s;
+    const holder = new THREE.Group();
+    holder.rotation.y = (i / 3) * Math.PI * 2;
+    holder.add(blade);
+    rotor.add(holder);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * s, 0.06 * s, 0.1 * s, 6), mats.tireDark);
+  group.add(housing, rotor, hub);
+  group.position.copy(opts.pos);
+
+  const update = (_dt: number, elapsed: number) => {
+    rotor.rotation.y = elapsed * speed + seed;
+  };
+
+  return { group, update };
+}
+
+/** A hanging wind chime: a top bar with four tubes swinging in a slow breeze. */
+export interface WindChimeOptions {
+  pos: THREE.Vector3;
+  seed?: number;
+}
+
+export function createWindChime(mats: SceneMaterialLibrary, opts: WindChimeOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.08), mats.metalPole);
+  top.position.y = 0.42;
+  const tubes: THREE.Group[] = [];
+  const offsets: Array<[number, number]> = [
+    [-0.15, 0],
+    [-0.05, 0.04],
+    [0.05, -0.04],
+    [0.15, 0],
+  ];
+  for (const [ox, oz] of offsets) {
+    const pivot = new THREE.Group();
+    pivot.position.set(ox, 0.4, oz);
+    const tube = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.28 + Math.abs(ox) * 0.4, 4),
+      mats.metalPole,
+    );
+    tube.position.y = -0.16;
+    pivot.add(tube);
+    group.add(pivot);
+    tubes.push(pivot);
+  }
+  const clapper = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), mats.tireDark);
+  clapper.position.y = 0.12;
+  group.add(top, clapper);
+
+  group.position.copy(opts.pos);
+
+  const update = (_dt: number, elapsed: number) => {
+    for (let i = 0; i < tubes.length; i++) {
+      const t = tubes[i];
+      t.rotation.x = Math.sin(elapsed * 0.9 + seed + i * 0.5) * 0.12;
+      t.rotation.z = Math.cos(elapsed * 0.7 + seed + i * 0.4) * 0.1;
+    }
+    clapper.rotation.y = elapsed * 0.4;
+  };
+
+  return { group, update };
+}
+
+/** A distant hot-air balloon drifting slowly across the sky with a gentle vertical bob. */
+export interface DistantBalloonOptions {
+  base: THREE.Vector3;
+  range?: number;
+  period?: number;
+  seed?: number;
+  reverse?: boolean;
+  mat?: THREE.MeshStandardMaterial;
+}
+
+export function createDistantBalloon(mats: SceneMaterialLibrary, opts: DistantBalloonOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const range = opts.range ?? 26;
+  const period = opts.period ?? 60;
+  const dir = opts.reverse ? -1 : 1;
+
+  const envelope = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 8, 6),
+    opts.mat ?? mats.neonOrange,
+  );
+  envelope.scale.y = 1.15;
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22), mats.woodBrown);
+  basket.position.y = -0.72;
+  const ropeL = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 4), mats.metalPole);
+  ropeL.position.set(-0.1, -0.45, 0);
+  const ropeR = ropeL.clone();
+  ropeR.position.x = 0.1;
+  group.add(envelope, basket, ropeL, ropeR);
+
+  const base = opts.base.clone();
+  const update = (_dt: number, elapsed: number) => {
+    const t = (elapsed / period) % 1;
+    group.position.set(
+      base.x + (t - 0.5) * 2 * range * dir,
+      base.y + Math.sin(elapsed * 0.4 + seed) * 0.3,
+      base.z,
+    );
+    group.rotation.y = Math.sin(elapsed * 0.2 + seed) * 0.1;
+  };
+
+  return { group, update };
+}
+
+/** A fish that leaps out of the water on a repeating arc, then slips back below the surface. */
+export interface FishLeapOptions {
+  base: THREE.Vector3;
+  seed?: number;
+  period?: number;
+}
+
+export function createFishLeap(mats: SceneMaterialLibrary, opts: FishLeapOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const period = opts.period ?? 7;
+
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 6), mats.lifebuoyOrange);
+  body.rotation.z = Math.PI / 2;
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.1), mats.lifebuoyOrange);
+  tail.position.x = -0.18;
+  group.add(body, tail);
+  const base = opts.base.clone();
+
+  const update = (_dt: number, elapsed: number) => {
+    const t = (elapsed + seed * period) % period / period;
+    const arc = Math.sin(t * Math.PI);
+    group.position.set(
+      base.x + (t - 0.5) * 0.6,
+      base.y + arc * 0.7,
+      base.z + Math.sin(t * Math.PI * 2 + seed) * 0.15,
+    );
+    group.rotation.z = -Math.PI / 2 + arc * 0.6;
+    group.visible = arc > 0.08;
+  };
+
+  return { group, update };
+}
+
+/** A periodic firework burst: emissive facets expanding radially and fading into the dark. */
+export interface FireworkBurstOptions {
+  pos: THREE.Vector3;
+  mat: THREE.MeshStandardMaterial;
+  seed?: number;
+  count?: number;
+  period?: number;
+}
+
+export function createFireworkBurst(opts: FireworkBurstOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const count = opts.count ?? 10;
+  const period = opts.period ?? 8;
+  const rise = 1.7;
+
+  const sparks: Array<{ mesh: THREE.Mesh; dir: THREE.Vector3; mat: THREE.MeshBasicMaterial }> = [];
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const elev = (i % 3) / 3 - 0.3;
+    const dir = new THREE.Vector3(Math.cos(a), elev, Math.sin(a)).normalize();
+    const mat = new THREE.MeshBasicMaterial({
+      color: opts.mat.emissive.clone(),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), mat);
+    group.add(mesh);
+    sparks.push({ mesh, dir, mat });
+  }
+
+  const base = opts.pos.clone();
+  const update = (_dt: number, elapsed: number) => {
+    const cycle = (elapsed + seed * period) % period;
+    const active = cycle < rise;
+    group.visible = active;
+    if (!active) return;
+    const k = cycle / rise;
+    const ease = 1 - (1 - k) * (1 - k);
+    for (const sp of sparks) {
+      sp.mesh.position.copy(sp.dir).multiplyScalar(ease * 1.7);
+      sp.mat.opacity = (1 - k) * 0.9;
+      sp.mesh.scale.setScalar(1 + k * 0.5);
+    }
+  };
+
+  group.position.copy(base);
+  return { group, update };
+}
+
+/** A small potted shrub whose crown sways in a slow breeze. */
+export interface PlanterSwayOptions {
+  pos: THREE.Vector3;
+  seed?: number;
+}
+
+export function createPlanterSway(mats: SceneMaterialLibrary, opts: PlanterSwayOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+
+  const pot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 0.36, 0.5),
+    mats.stoneEmbankmentDark,
+  );
+  pot.position.y = 0.18;
+  const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), mats.plantLeafGreen);
+  crown.position.y = 0.72;
+  group.add(pot, crown);
+  group.position.copy(opts.pos);
+
+  const update = (_dt: number, elapsed: number) => {
+    group.rotation.z = Math.sin(elapsed * 1.1 + seed) * 0.05;
+    group.rotation.x = Math.cos(elapsed * 0.85 + seed) * 0.035;
+  };
+
+  return { group, update };
+}
+
+/** A string of triangular bunting flags strung between two points, fluttering in the breeze. */
+export interface BuntingFlagsOptions {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  count?: number;
+  seed?: number;
+  mats: SceneMaterialLibrary;
+}
+
+export function createBuntingFlags(opts: BuntingFlagsOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const count = opts.count ?? 7;
+  const seed = opts.seed ?? 0;
+  const palette = [opts.mats.neonMagenta, opts.mats.neonTeal, opts.mats.neonOrange, opts.mats.neonYellow];
+  const flags: THREE.Mesh[] = [];
+  const from = opts.from.clone();
+  const to = opts.to.clone();
+
+  for (let i = 0; i < count; i++) {
+    const k = count === 1 ? 0.5 : i / (count - 1);
+    const p = new THREE.Vector3().lerpVectors(from, to, k);
+    p.y -= Math.sin(k * Math.PI) * 0.18;
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.012), palette[i % palette.length]);
+    flag.position.copy(p);
+    group.add(flag);
+    flags.push(flag);
+  }
+
+  const update = (_dt: number, elapsed: number) => {
+    for (let i = 0; i < flags.length; i++) {
+      const f = flags[i];
+      f.rotation.z = Math.sin(elapsed * 1.6 + seed + i * 0.5) * 0.22;
+      f.rotation.y = Math.cos(elapsed * 1.1 + seed + i * 0.4) * 0.18;
+    }
+  };
+
+  return { group, update };
+}
+
+/** A warm sky lantern rising slowly on a long loop, gently swaying as it climbs. */
+export interface SkyLanternOptions {
+  base: THREE.Vector3;
+  seed?: number;
+  rise?: number;
+  period?: number;
+}
+
+export function createSkyLantern(mats: SceneMaterialLibrary, opts: SkyLanternOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const rise = opts.rise ?? 4.5;
+  const period = opts.period ?? 16;
+
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 6), mats.kioskGlow);
+  const baseRing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.16), mats.metalPole);
+  baseRing.position.y = -0.2;
+  group.add(body, baseRing);
+  const base = opts.base.clone();
+
+  const update = (_dt: number, elapsed: number) => {
+    const t = ((elapsed + seed * period) % period) / period;
+    group.position.set(
+      base.x + Math.sin(t * Math.PI * 2 + seed) * 0.5,
+      base.y + t * rise,
+      base.z + Math.cos(t * Math.PI * 2 + seed) * 0.3,
+    );
+    group.rotation.z = Math.sin(elapsed * 0.8 + seed) * 0.08;
+    group.scale.setScalar(1 - t * 0.15);
+  };
+
+  return { group, update };
+}
+
+/** A few flat paper scraps tumbling along the ground in a light breeze, looping in place. */
+export interface PaperScrapsOptions {
+  pos: THREE.Vector3;
+  seed?: number;
+  count?: number;
+}
+
+export function createPaperScraps(mats: SceneMaterialLibrary, opts: PaperScrapsOptions): ActHandle {
+  const group = new THREE.Group();
+  group.userData.isDynamic = true;
+  const seed = opts.seed ?? 0;
+  const count = opts.count ?? 3;
+  const scraps: Array<{ mesh: THREE.Mesh; phase: number; off: THREE.Vector3 }> = [];
+
+  for (let i = 0; i < count; i++) {
+    const mat = i % 2 === 0 ? mats.crateMid : mats.wallForeground;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.14), mat);
+    const off = new THREE.Vector3((i - 1) * 0.3, 0, (i % 2) * 0.25 - 0.1);
+    mesh.position.copy(off);
+    group.add(mesh);
+    scraps.push({ mesh, phase: seed + i * 0.9, off });
+  }
+
+  const base = opts.pos.clone();
+  const update = (_dt: number, elapsed: number) => {
+    group.position.copy(base);
+    for (const s of scraps) {
+      const t = elapsed * 0.7 + s.phase;
+      s.mesh.position.x = s.off.x + Math.sin(t) * 0.35;
+      s.mesh.position.z = s.off.z + Math.cos(t * 0.8) * 0.25;
+      s.mesh.position.y = 0.03 + Math.abs(Math.sin(t * 1.3)) * 0.12;
+      s.mesh.rotation.y = t * 1.4;
+      s.mesh.rotation.z = Math.sin(t * 1.1) * 0.5;
+    }
+  };
+
+  return { group, update };
+}
+
 /** Tiny swaying string of facet lanterns strung between two points. */
 export interface LanternStringOptions {
   from: THREE.Vector3;
@@ -515,6 +963,138 @@ export function attachMiniLife(
   for (const b of balloonScenes) {
     if (b.sid !== id) continue;
     push(createBalloonCluster(mats, { pos: b.pos, mat: b.mat, seed: b.seed }), 'props');
+  }
+
+  const catScenes: Array<{ sid: SceneId; pos: THREE.Vector3; facing: number; seed: number; mat?: THREE.MeshStandardMaterial }> = [
+    { sid: 'street', pos: new THREE.Vector3(-2.2, ground, -1.2), facing: 0.4, seed: 81 },
+    { sid: 'konbini', pos: new THREE.Vector3(2.0, ground, 2.4), facing: -0.6, seed: 82, mat: mats.pedestrianDark },
+    { sid: 'market', pos: new THREE.Vector3(2.4, ground, 1.6), facing: 0.2, seed: 83 },
+    { sid: 'rooftop', pos: new THREE.Vector3(-2.6, 0.02, 1.4), facing: -0.3, seed: 84 },
+    { sid: 'courtyard', pos: new THREE.Vector3(2.8, ground, -2.2), facing: 0.5, seed: 85, mat: mats.pedestrianMid },
+    { sid: 'riverside', pos: new THREE.Vector3(-2.8, ground, 1.8), facing: -0.4, seed: 86 },
+  ];
+  for (const c of catScenes) {
+    if (c.sid !== id) continue;
+    push(createSittingCat(mats, { pos: c.pos, facing: c.facing, seed: c.seed, mat: c.mat }), 'ground');
+  }
+
+  const bikeScenes: Array<{ sid: SceneId; pos: THREE.Vector3; facing: number; seed: number }> = [
+    { sid: 'street', pos: new THREE.Vector3(2.8, ground, 0.8), facing: -0.2, seed: 91 },
+    { sid: 'riverside', pos: new THREE.Vector3(3.0, ground, -3.0), facing: 0.3, seed: 92 },
+    { sid: 'konbini', pos: new THREE.Vector3(-2.2, ground, 2.6), facing: -0.4, seed: 93 },
+    { sid: 'courtyard', pos: new THREE.Vector3(-3.0, ground, -1.6), facing: 0.1, seed: 94 },
+    { sid: 'station', pos: new THREE.Vector3(-2.8, ground, -3.0), facing: 0.5, seed: 95 },
+  ];
+  for (const b of bikeScenes) {
+    if (b.sid !== id) continue;
+    push(createParkedBike(mats, { pos: b.pos, facing: b.facing, seed: b.seed }), 'ground');
+  }
+
+  const fanScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'garage', pos: new THREE.Vector3(4.0, 3.3, -12.0), seed: 101 },
+    { sid: 'rooftop', pos: new THREE.Vector3(-4.2, 1.2, -4.4), seed: 102 },
+    { sid: 'konbini', pos: new THREE.Vector3(4.8, 4.9, -4.8), seed: 103 },
+    { sid: 'terminal', pos: new THREE.Vector3(0.0, 4.4, -4.0), seed: 104 },
+    { sid: 'overpass', pos: new THREE.Vector3(-3.0, 3.7, 0.0), seed: 105 },
+  ];
+  for (const f of fanScenes) {
+    if (f.sid !== id) continue;
+    push(createVentFan(mats, { pos: f.pos, seed: f.seed }), 'props');
+  }
+
+  const chimeScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'skybar', pos: new THREE.Vector3(-2.0, 2.2, -4.0), seed: 111 },
+    { sid: 'village', pos: new THREE.Vector3(2.0, 2.4, 1.0), seed: 112 },
+    { sid: 'boardwalk', pos: new THREE.Vector3(0.0, 2.6, -6.0), seed: 113 },
+    { sid: 'courtyard', pos: new THREE.Vector3(0.0, 2.6, -3.0), seed: 114 },
+    { sid: 'market', pos: new THREE.Vector3(-1.6, 2.4, 0.0), seed: 115 },
+  ];
+  for (const c of chimeScenes) {
+    if (c.sid !== id) continue;
+    push(createWindChime(mats, { pos: c.pos, seed: c.seed }), 'props');
+  }
+
+  const skyBalloonScenes: Array<{ sid: SceneId; base: THREE.Vector3; range: number; seed: number; mat: THREE.MeshStandardMaterial }> = [
+    { sid: 'rooftop', base: new THREE.Vector3(0, 9.5, -24), range: 24, seed: 121, mat: mats.neonOrange },
+    { sid: 'skybar', base: new THREE.Vector3(0, 10.0, -26), range: 26, seed: 122, mat: mats.neonMagenta },
+    { sid: 'overpass', base: new THREE.Vector3(0, 11.0, -28), range: 28, seed: 123, mat: mats.neonCyan },
+    { sid: 'boardwalk', base: new THREE.Vector3(0, 9.0, -30), range: 28, seed: 124, mat: mats.neonYellow },
+    { sid: 'village', base: new THREE.Vector3(0, 8.0, -22), range: 24, seed: 125, mat: mats.neonTeal },
+  ];
+  for (const b of skyBalloonScenes) {
+    if (b.sid !== id) continue;
+    push(createDistantBalloon(mats, { base: b.base, range: b.range, seed: b.seed, mat: b.mat }), 'props');
+  }
+
+  const fishScenes: Array<{ sid: SceneId; base: THREE.Vector3; seed: number }> = [
+    { sid: 'canal', base: new THREE.Vector3(-2.0, 0.1, -4.0), seed: 131 },
+    { sid: 'dock', base: new THREE.Vector3(2.0, 0.1, -8.0), seed: 132 },
+    { sid: 'boardwalk', base: new THREE.Vector3(0.0, 0.1, -10.0), seed: 133 },
+    { sid: 'riverside', base: new THREE.Vector3(6.0, 0.0, -6.0), seed: 134 },
+  ];
+  for (const f of fishScenes) {
+    if (f.sid !== id) continue;
+    push(createFishLeap(mats, { base: f.base, seed: f.seed }), 'ground');
+  }
+
+  const fireworkScenes: Array<{ sid: SceneId; pos: THREE.Vector3; mat: THREE.MeshStandardMaterial; seed: number }> = [
+    { sid: 'market', pos: new THREE.Vector3(0.0, 6.0, -14), mat: mats.neonMagenta, seed: 141 },
+    { sid: 'village', pos: new THREE.Vector3(2.0, 6.5, -16), mat: mats.neonYellow, seed: 142 },
+    { sid: 'cinema', pos: new THREE.Vector3(0.0, 6.2, -12), mat: mats.neonCyan, seed: 143 },
+    { sid: 'street', pos: new THREE.Vector3(-2.0, 6.0, -12), mat: mats.neonOrange, seed: 144 },
+    { sid: 'riverside', pos: new THREE.Vector3(2.0, 5.8, -14), mat: mats.neonTeal, seed: 145 },
+  ];
+  for (const f of fireworkScenes) {
+    if (f.sid !== id) continue;
+    push(createFireworkBurst({ pos: f.pos, mat: f.mat, seed: f.seed }), 'props');
+  }
+
+  const planterScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'cinema', pos: new THREE.Vector3(-3.0, 0.05, -2.0), seed: 151 },
+    { sid: 'courtyard', pos: new THREE.Vector3(3.2, ground, 1.0), seed: 152 },
+    { sid: 'street', pos: new THREE.Vector3(-3.2, ground, -2.0), seed: 153 },
+    { sid: 'market', pos: new THREE.Vector3(2.8, ground, -1.0), seed: 154 },
+    { sid: 'gasstation', pos: new THREE.Vector3(-3.0, 0.02, 2.0), seed: 155 },
+  ];
+  for (const p of planterScenes) {
+    if (p.sid !== id) continue;
+    push(createPlanterSway(mats, { pos: p.pos, seed: p.seed }), 'ground');
+  }
+
+  const buntingScenes: Array<{ sid: SceneId; from: THREE.Vector3; to: THREE.Vector3; seed: number }> = [
+    { sid: 'market', from: new THREE.Vector3(-3.5, 2.6, 2.0), to: new THREE.Vector3(3.5, 2.6, -2.0), seed: 161 },
+    { sid: 'village', from: new THREE.Vector3(-3.0, 2.6, 2.0), to: new THREE.Vector3(3.0, 2.6, -2.0), seed: 162 },
+    { sid: 'cinema', from: new THREE.Vector3(-3.0, 2.8, 1.0), to: new THREE.Vector3(3.0, 2.8, -1.0), seed: 163 },
+    { sid: 'street', from: new THREE.Vector3(-3.5, 2.6, 2.5), to: new THREE.Vector3(3.5, 2.6, -2.5), seed: 164 },
+    { sid: 'courtyard', from: new THREE.Vector3(-3.0, 2.6, 2.0), to: new THREE.Vector3(3.0, 2.6, -2.0), seed: 165 },
+  ];
+  for (const b of buntingScenes) {
+    if (b.sid !== id) continue;
+    push(createBuntingFlags({ from: b.from, to: b.to, seed: b.seed, mats }), 'props');
+  }
+
+  const lanternScenes: Array<{ sid: SceneId; base: THREE.Vector3; seed: number }> = [
+    { sid: 'village', base: new THREE.Vector3(0.0, 2.5, -8.0), seed: 171 },
+    { sid: 'riverside', base: new THREE.Vector3(3.0, 2.5, -8.0), seed: 172 },
+    { sid: 'market', base: new THREE.Vector3(0.0, 2.5, -10.0), seed: 173 },
+    { sid: 'street', base: new THREE.Vector3(-1.0, 2.5, -8.0), seed: 174 },
+    { sid: 'boardwalk', base: new THREE.Vector3(0.0, 2.5, -12.0), seed: 175 },
+  ];
+  for (const l of lanternScenes) {
+    if (l.sid !== id) continue;
+    push(createSkyLantern(mats, { base: l.base, seed: l.seed }), 'props');
+  }
+
+  const scrapScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'street', pos: new THREE.Vector3(2.0, ground, -1.0), seed: 181 },
+    { sid: 'konbini', pos: new THREE.Vector3(-1.6, ground, 2.0), seed: 182 },
+    { sid: 'cinema', pos: new THREE.Vector3(-2.4, ground, 1.0), seed: 183 },
+    { sid: 'overpass', pos: new THREE.Vector3(2.0, 0.02, -2.0), seed: 184 },
+    { sid: 'gasstation', pos: new THREE.Vector3(2.4, 0.02, 1.6), seed: 185 },
+  ];
+  for (const s of scrapScenes) {
+    if (s.sid !== id) continue;
+    push(createPaperScraps(mats, { pos: s.pos, seed: s.seed }), 'ground');
   }
 
   return (dt: number, elapsed: number) => {
