@@ -18,7 +18,6 @@ import {
   createNoticeBoardBlock,
   createWoodBench,
 } from './neonSceneHelpers';
-import { createBasketballMatch } from './basketballAct';
 
 const STORY_H = 3.6;
 
@@ -263,40 +262,23 @@ export function buildCourtyardWorld(
   courtSlab.receiveShadow = true;
   groundGroup.add(courtSlab);
 
-  // Court markings to regulation 28:15 proportions (court 8.0 wide x 14.8 long,
-  // centred on x=5.4, z=-4.4): boundary, centre line, centre ring, both keys.
+  // Crisp court markings (boundary, center line, center ring, painted keys)
   const lineMat = mats.crosswalk;
-  const courtLines: Array<[number, number, number, number]> = [
-    // End lines & side lines
-    [5.4, 3.0, 8.0, 0.12],
-    [5.4, -11.8, 8.0, 0.12],
-    [1.4, -4.4, 0.12, 14.8],
-    [9.4, -4.4, 0.12, 14.8],
-    // Centre line
-    [5.4, -4.4, 8.0, 0.12],
-    // Near key (attacking +Z hoop)
-    [3.6, 0.1, 0.12, 5.8],
-    [7.2, 0.1, 0.12, 5.8],
-    [5.4, -2.8, 3.6, 0.12],
-    // Far key (defending -Z hoop)
-    [3.6, -8.9, 0.12, 5.8],
-    [7.2, -8.9, 0.12, 5.8],
-    [5.4, -6.0, 3.6, 0.12],
-  ];
-  for (const [lx, lz, lw, ld] of courtLines) {
+  for (const [lx, lz, lw, ld] of [
+    [5.4, 3.2, 10.6, 0.12],
+    [5.4, -12.0, 10.6, 0.12],
+    [0.1, -4.4, 0.12, 15.2],
+    [10.7, -4.4, 0.12, 15.2],
+    [5.4, -4.4, 10.6, 0.12],
+  ]) {
     const ln = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(lw, 0.015, ld), lineMat));
     ln.position.set(lx, 0.068, lz);
     groundGroup.add(ln);
   }
-  const paintRing = (cx: number, cz: number) => {
-    const ring = tagMesh(new THREE.Mesh(new THREE.RingGeometry(1.45, 1.58, 12), lineMat));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(cx, 0.072, cz);
-    groundGroup.add(ring);
-  };
-  paintRing(5.4, -4.4); // centre circle
-  paintRing(5.4, -2.8); // near free-throw circle
-  paintRing(5.4, -6.0); // far free-throw circle
+  const centerCircle = tagMesh(new THREE.Mesh(new THREE.RingGeometry(1.45, 1.58, 12), lineMat));
+  centerCircle.rotation.x = -Math.PI / 2;
+  centerCircle.position.set(5.4, 0.072, -4.4);
+  groundGroup.add(centerCircle);
 
   // Simplified ground reflections from corridor warm lights & neon strips
   addGroundReflectionBand(groundGroup, -4.2, 0.058, 5.2, 2.2, 5.6, mats.reflWarm);
@@ -425,16 +407,12 @@ export function buildCourtyardWorld(
     propsGroup.add(lamp);
   }
 
-  // Animated one-on-one basketball match: dribble, containment, jump shot,
-  // make/miss resolve and rebound scramble, with randomized scoring outcomes.
-  const courtGroundY = 0.06;
-  const basketball = createBasketballMatch(mats, {
-    hoop: new THREE.Vector3(5.4, 3.0, 2.42),
-    groundY: courtGroundY,
-    homeA: new THREE.Vector3(5.4, courtGroundY, -6.2),
-    homeB: new THREE.Vector3(5.4, courtGroundY, -2.6),
-  });
-  propsGroup.add(basketball.group);
+  // Orange basketball resting/gently bouncing on the court
+  const ball = tagMesh(new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), mats.lifebuoyOrange));
+  ball.userData.isDynamic = true;
+  ball.castShadow = true;
+  ball.position.set(4.6, 0.24, -2.4);
+  propsGroup.add(ball);
 
   // Two night campus figures (1.24m = 1/3 story) strolling calmly along the walkway
   const walkerA = createScalePedestrian(mats, true);
@@ -542,8 +520,9 @@ export function buildCourtyardWorld(
     }
     animatePedestrianRig(walkerB, walkPhaseB, blendB, elapsed, 2.2);
 
-    // 3. Live basketball one-on-one act
-    basketball.update(dt, elapsed);
+    // 3. Subtle basketball idle roll/bob on the court
+    ball.position.x = 4.6 + Math.sin(elapsed * 0.55) * 0.28;
+    ball.rotation.z = -Math.sin(elapsed * 0.55) * 1.4;
   };
 
   return {

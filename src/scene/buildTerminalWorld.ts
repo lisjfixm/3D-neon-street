@@ -10,7 +10,6 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
-import type { PedestrianRig } from './geometryBuilders';
 import {
   addGroundReflectionBand,
   buildNeonNightSky,
@@ -93,7 +92,6 @@ function createLowPolyBus(
   // 4 simplified octagonal dark tires
   const wheelGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.34, 8);
   wheelGeo.rotateZ(Math.PI / 2);
-  const wheels: THREE.Mesh[] = [];
   for (const [wx, wz] of [
     [-W * 0.48, 3.1],
     [W * 0.48, 3.1],
@@ -103,11 +101,6 @@ function createLowPolyBus(
     const w = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark));
     w.position.set(wx, 0.46, wz);
     g.add(w);
-    wheels.push(w);
-  }
-  if (isDynamic) {
-    g.userData.wheels = wheels;
-    for (const w of wheels) w.userData.isDynamic = true;
   }
 
   addContactShadow(g, mats, W + 0.9, L + 0.9, 0.015);
@@ -276,7 +269,6 @@ export function buildTerminalWorld(
   boardGroup.position.set(-2.8, canopyH - 0.78, 1.8);
   const boardFrame = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.92, 0.18), mats.metalPole));
   boardGroup.add(boardFrame);
-  const boardBars: THREE.Mesh[] = [];
   for (let row = 0; row < 3; row++) {
     const bar = tagMesh(
       new THREE.Mesh(
@@ -286,9 +278,7 @@ export function buildTerminalWorld(
       { isEmissive: true },
     );
     bar.position.set(0, 0.22 - row * 0.22, 0);
-    bar.userData.isDynamic = true;
     boardGroup.add(bar);
-    boardBars.push(bar);
   }
   focalGroup.add(boardGroup);
 
@@ -370,22 +360,6 @@ export function buildTerminalWorld(
   const passB = createScalePedestrian(mats, false);
   passB.position.set(-3.6, PLAT_Y + 0.01, -9.2);
   propsGroup.add(passA, passB);
-
-  // A tired traveller seated on the foreground bench, facing the bays
-  const benchSitter = createScalePedestrian(mats, false);
-  benchSitter.position.set(-3.4, PLAT_Y + 0.44 - 1.24 * 0.42, 8.2);
-  benchSitter.rotation.y = Math.PI * 0.5; // face +X toward the buses
-  propsGroup.add(benchSitter);
-  const sitterRig = benchSitter.userData.pedRig as PedestrianRig;
-  sitterRig.legL.rotation.x = -1.25;
-  sitterRig.legR.rotation.x = -1.25;
-
-  // A passenger studying the overhead departure board, head tilted up
-  const boardWatcher = createScalePedestrian(mats, true);
-  boardWatcher.position.set(-3.3, PLAT_Y + 0.01, 2.9);
-  boardWatcher.rotation.y = Math.PI; // face -Z toward the board
-  propsGroup.add(boardWatcher);
-  const watcherRig = boardWatcher.userData.pedRig as PedestrianRig;
 
   // Distant silhouettes: sparse lit urban blocks & tree silhouettes along far perimeter
   for (const [tx, tz, sc, v] of [
@@ -484,10 +458,6 @@ export function buildTerminalWorld(
     busZ += 4.2 * dt;
     if (busZ > 26) busZ = -54;
     movingBus.position.set(9.4, 0, busZ);
-    const busWheels = movingBus.userData.wheels as THREE.Mesh[] | undefined;
-    if (busWheels) {
-      for (const w of busWheels) w.rotation.x += (4.2 * dt) / 0.46;
-    }
 
     // 2. Passengers walking calmly along the platform
     const nextZA = 3.2 + (Math.tanh(Math.sin(elapsed * 0.24) * 2.0) / Math.tanh(2.0)) * 5.2;
@@ -513,25 +483,6 @@ export function buildTerminalWorld(
       phaseB += spdB * dt * 5.0;
     }
     animatePedestrianRig(passB, phaseB, blendB, elapsed, 2.1);
-
-    // 3. Bench sitter resting, hands on knees, occasional slow glance around
-    animatePedestrianRig(benchSitter, 0, 0, elapsed, 3.7);
-    sitterRig.legL.rotation.x = -1.25;
-    sitterRig.legR.rotation.x = -1.25;
-    sitterRig.armL.rotation.x = -0.7;
-    sitterRig.armR.rotation.x = -0.7;
-    sitterRig.upperBody.rotation.x = 0.12;
-
-    // 4. Board watcher gazing up at the departure rows
-    animatePedestrianRig(boardWatcher, 0, 0, elapsed, 4.9);
-    watcherRig.head.rotation.x = -0.38 + Math.sin(elapsed * 0.5) * 0.04;
-    watcherRig.armL.rotation.x = -0.15;
-
-    // 5. Departure board rows refreshing with staggered width flickers
-    for (let i = 0; i < boardBars.length; i++) {
-      const refresh = Math.sin(elapsed * (0.9 + i * 0.35) + i * 2.1);
-      boardBars[i].scale.x = refresh > 0.92 ? 0.55 : 0.82 + 0.18 * Math.abs(refresh);
-    }
   };
 
   return {

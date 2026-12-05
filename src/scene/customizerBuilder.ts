@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createV2RainCurtain, createV2SteamPlumeMaterial } from './aaaShaders';
 import {
+  CustomAccentPalette,
+  CustomAtmosphereAddon,
   CustomSignStyle,
   CustomStreetKit,
   CustomizableSceneId,

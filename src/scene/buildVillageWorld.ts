@@ -6,13 +6,10 @@ import {
   animatePedestrianRig,
   buildLayerEdgeWireframes,
   createChamferedBoxGeometry,
-  createCrateCluster,
   createGableRoofGeometry,
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
-import { createFacetedShrub, createWoodBench } from './neonSceneHelpers';
-import { createLanternString, createPacer } from './miniLifeActs';
 
 const SHORE_Y = 1.25;
 
@@ -246,116 +243,6 @@ function createLakeBoat(mats: SceneMaterialLibrary, scale = 1): THREE.Group {
   group.add(hull, inner, seat1, seat2, bowLamp);
   group.scale.setScalar(scale);
   return group;
-}
-
-/**
- * Low-poly wooden market cart with two spoked wheels, side rails, pull handles and
- * stacked goods (grounded at y = 0).
- */
-function createVillageCart(mats: SceneMaterialLibrary): THREE.Group {
-  const group = new THREE.Group();
-  const bed = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(1.5, 0.28, 0.95, 0.05), mats.woodBrown));
-  bed.position.y = 0.55;
-  bed.castShadow = true;
-  group.add(bed);
-
-  for (const sx of [-0.72, 0.72]) {
-    const rail = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.95), mats.benchWood));
-    rail.position.set(sx, 0.82, 0);
-    group.add(rail);
-  }
-
-  const wheelGeo = new THREE.TorusGeometry(0.32, 0.06, 5, 10);
-  for (const wx of [-0.82, 0.82]) {
-    const wheel = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark));
-    wheel.position.set(wx, 0.34, 0);
-    wheel.rotation.y = Math.PI / 2;
-    wheel.castShadow = true;
-    const hub = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8), mats.benchWood));
-    hub.position.set(wx, 0.34, 0);
-    hub.rotation.z = Math.PI / 2;
-    group.add(wheel, hub);
-  }
-
-  for (const hz of [-0.3, 0.3]) {
-    const handle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.06), mats.benchWood));
-    handle.position.set(0.95, 0.62, hz);
-    handle.rotation.z = -0.18;
-    group.add(handle);
-  }
-
-  const goodsA = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.42, 0.34, 0.38, 0.04), mats.crateMid));
-  goodsA.position.set(-0.3, 0.86, 0.1);
-  const goodsB = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.36, 0.28, 0.32, 0.04), mats.awningOchre));
-  goodsB.position.set(0.28, 0.82, -0.12);
-  const sack = tagMesh(new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), mats.burlapTan));
-  sack.position.set(0.1, 0.86, 0.26);
-  group.add(goodsA, goodsB, sack);
-
-  addContactShadow(group, mats, 2.0, 1.3, 0.014);
-  return group;
-}
-
-/**
- * Cluster of timber barrels: two upright with metal bands, one leaning against them.
- */
-function createBarrelCluster(mats: SceneMaterialLibrary): THREE.Group {
-  const group = new THREE.Group();
-  const barrelGeo = new THREE.CylinderGeometry(0.32, 0.34, 0.86, 8);
-  const bandGeo = new THREE.CylinderGeometry(0.345, 0.345, 0.07, 8);
-  const barrelSpecs: Array<[number, number, number, number]> = [
-    [-0.32, 0, 0, 0],
-    [0.32, 0, 0.12, 0],
-    [0.02, 0.32, -0.34, 0.5],
-  ];
-  for (const [bx, by, bz, lean] of barrelSpecs) {
-    const barrel = tagMesh(new THREE.Mesh(barrelGeo, mats.woodBrown));
-    barrel.position.set(bx, 0.43 + by, bz);
-    barrel.rotation.z = lean;
-    barrel.castShadow = true;
-    group.add(barrel);
-    if (lean === 0) {
-      for (const ry of [0.22, 0.64]) {
-        const band = tagMesh(new THREE.Mesh(bandGeo, mats.metalPole));
-        band.position.set(bx, ry, bz);
-        group.add(band);
-      }
-    }
-  }
-  addContactShadow(group, mats, 1.1, 1.1, 0.014);
-  return group;
-}
-
-/**
- * Sagging alley cord with low-poly triangular pennants; returns the group plus the
- * flag meshes so the host update can sway them gently.
- */
-function createPennantLine(
-  mats: SceneMaterialLibrary,
-  opts: { from: THREE.Vector3; to: THREE.Vector3; count: number },
-): { group: THREE.Group; flags: THREE.Mesh[] } {
-  const group = new THREE.Group();
-  group.userData.isDynamic = true; // Pennants sway in the breeze; keep local wireframe in sync
-  const flags: THREE.Mesh[] = [];
-  const from = opts.from.clone();
-  const to = opts.to.clone();
-  const mid = from.clone().lerp(to, 0.5);
-  mid.y -= 0.22;
-  const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
-  group.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.015, 4, false), mats.metalPole)));
-
-  const flagGeo = new THREE.BoxGeometry(0.26, 0.3, 0.03);
-  const palette = [mats.awningOchre, mats.awningMagenta, mats.neonCyan, mats.awningRedBrown];
-  for (let i = 0; i < opts.count; i++) {
-    const k = opts.count === 1 ? 0.5 : i / (opts.count - 1);
-    const p = curve.getPoint(k);
-    const flag = tagMesh(new THREE.Mesh(flagGeo, palette[i % palette.length]));
-    flag.position.set(p.x, p.y - 0.16, p.z);
-    flag.castShadow = true;
-    group.add(flag);
-    flags.push(flag);
-  }
-  return { group, flags };
 }
 
 /**
@@ -690,86 +577,6 @@ export function buildVillageWorld(
     surroundGroup.add(mist);
   }
 
-  // ---------------------------------------------------------------------------
-  // Alley props: market cart, barrel cluster, crates, shrubs, bench, lantern
-  // string, pennant line, a second villager on the mid-terrace path and a
-  // shopkeeper lingering by the cart.
-  // ---------------------------------------------------------------------------
-  const cart = createVillageCart(mats);
-  cart.position.set(3.6, SHORE_Y, 6.2);
-  cart.rotation.y = -0.5;
-  propsGroup.add(cart);
-
-  const barrels = createBarrelCluster(mats);
-  barrels.position.set(6.6, SHORE_Y, -5.6);
-  barrels.rotation.y = 0.25;
-  propsGroup.add(barrels);
-
-  const cottageCrates = createCrateCluster(mats, 1);
-  cottageCrates.position.set(6.4, SHORE_Y, 0.4);
-  cottageCrates.rotation.y = -0.2;
-  propsGroup.add(cottageCrates);
-
-  for (const [sx, sy, sz, sc] of [
-    [4.2, SHORE_Y, 9.8, 0.95],
-    [7.2, SHORE_Y, -12.0, 1.05],
-    [10.8, 3.2, 5.6, 1.0],
-    [14.8, 3.2, -14.2, 1.1],
-  ] as const) {
-    const shrub = createFacetedShrub(mats, sc);
-    shrub.position.set(sx, sy, sz);
-    propsGroup.add(shrub);
-  }
-
-  const shoreBench = createWoodBench(mats, 1.8);
-  shoreBench.position.set(0.4, SHORE_Y, -3.0);
-  shoreBench.rotation.y = 0.05;
-  propsGroup.add(shoreBench);
-
-  const alleyLanterns = createLanternString(mats, {
-    from: new THREE.Vector3(2.2, SHORE_Y + 2.2, 6.0),
-    to: new THREE.Vector3(4.6, SHORE_Y + 2.2, -2.0),
-    count: 7,
-    seed: 5,
-  });
-  focalGroup.add(alleyLanterns.group);
-
-  const pennants = createPennantLine(mats, {
-    from: new THREE.Vector3(3.0, SHORE_Y + 1.9, 5.6),
-    to: new THREE.Vector3(5.4, SHORE_Y + 1.9, -1.6),
-    count: 5,
-  });
-  focalGroup.add(pennants.group);
-
-  // Timber anchor posts for the alley lantern & pennant cords
-  const cordPostSpecs: Array<[number, number, number, number]> = [
-    [2.2, SHORE_Y, 6.0, SHORE_Y + 2.2],
-    [4.6, SHORE_Y, -2.0, SHORE_Y + 2.2],
-    [3.0, SHORE_Y, 5.6, SHORE_Y + 1.9],
-    [5.4, SHORE_Y, -1.6, SHORE_Y + 1.9],
-  ];
-  for (const [px, py, pz, topY] of cordPostSpecs) {
-    const postH = topY - py;
-    const post = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, postH, 6), mats.woodBrown));
-    post.position.set(px, py + postH * 0.5, pz);
-    post.castShadow = true;
-    focalGroup.add(post);
-  }
-
-  const terracePacer = createPacer(mats, {
-    from: new THREE.Vector3(6.6, 3.2, 2.2),
-    to: new THREE.Vector3(10.2, 3.2, -5.6),
-    period: 12,
-    seed: 4.4,
-    dark: false,
-  });
-  propsGroup.add(terracePacer.group);
-
-  const shopkeeper = createScalePedestrian(mats, false);
-  shopkeeper.position.set(2.9, SHORE_Y + 0.02, 5.2);
-  shopkeeper.rotation.y = 0.6;
-  propsGroup.add(shopkeeper);
-
   // Scale reference villager strolling calmly along the boardwalk
   const villager = createScalePedestrian(mats, false);
   villager.position.set(1.8, SHORE_Y + 0.14, 1.5);
@@ -816,11 +623,6 @@ export function buildVillageWorld(
     lightsGroup.add(pt);
   }
 
-  // Warm glow pooling over the shoreline market cart
-  const cartLight = new THREE.PointLight(0xffc952, 11, 13, 1.75);
-  cartLight.position.set(3.6, SHORE_Y + 2.0, 6.0);
-  lightsGroup.add(cartLight);
-
   // Scale grid & wireframes
   const gridHelper = new THREE.GridHelper(44, 44, 0xf2c14e, 0x304075);
   gridHelper.position.set(8, SHORE_Y + 0.04, -6);
@@ -864,16 +666,6 @@ export function buildVillageWorld(
       villager.rotation.y = THREE.MathUtils.lerp(villager.rotation.y, -Math.PI * 0.5, Math.min(1, dt * 3));
     }
     animatePedestrianRig(villager, walkPhase, blend, elapsed, 2.2);
-
-    // 3. Lantern string, pennant sway and mid-terrace pacer; shopkeeper idles by the cart
-    alleyLanterns.update(dt, elapsed);
-    terracePacer.update(dt, elapsed);
-    for (let i = 0; i < pennants.flags.length; i++) {
-      const flag = pennants.flags[i];
-      flag.rotation.z = Math.sin(elapsed * 1.3 + i * 0.7) * 0.18;
-      flag.rotation.y = Math.cos(elapsed * 0.9 + i * 0.5) * 0.12;
-    }
-    animatePedestrianRig(shopkeeper, 0, 0, elapsed, 4.1);
   };
 
   return {

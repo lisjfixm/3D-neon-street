@@ -381,11 +381,9 @@ export function buildZ30GuardBooth(
   g.surroundGroup.add(dropConduit);
 
   // --- CEILING: Single enclosed cold 4200K T8 fixture over bench ---
-  // Clone the shared lamp material so the brownout pulse never mutates the cached suite.
-  const tubeLampMat = hm.lamp4200K.clone();
   const { group: t8Fixture } = createEnclosedTubeFixture(hm, {
     length: 1.25,
-    lampMat: tubeLampMat,
+    lampMat: hm.lamp4200K,
     beamMat: hm.beamCold,
     beamHeight: 2.15,
     beamRadiusBottom: 1.15,
@@ -393,56 +391,11 @@ export function buildZ30GuardBooth(
   t8Fixture.position.set(-0.08, H, benchZ + 0.25);
   g.focalGroup.add(t8Fixture);
 
-  // Stacked old duty ledgers on the east end of the bench
-  const ledgerStack = new THREE.Group();
-  const ledgerPages = [hm.paperRegister, hm.woodAged, hm.paperRegister];
-  for (let li = 0; li < 3; li++) {
-    const ledger = tagMesh(
-      new THREE.Mesh(createChamferedBoxGeometry(0.34 - li * 0.02, 0.022, 0.24, 0.006), ledgerPages[li]),
-    );
-    ledger.position.set(li * 0.012, 0.012 + li * 0.022, -li * 0.01);
-    ledger.rotation.y = li * 0.07;
-    ledgerStack.add(ledger);
-  }
-  ledgerStack.position.set(0.92, benchH, benchZ + 0.06);
-  ledgerStack.rotation.y = -0.12;
-  g.propsGroup.add(ledgerStack);
-
-  // Heavy damp coat hanging on a west-wall hook beside the rota chart
-  const coatGroup = new THREE.Group();
-  const coatHook = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.05), hm.brassAged));
-  const coatBody = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.12, 0.72, 0.34, 0.02), hm.curtainDampCloth),
-  );
-  coatBody.position.y = -0.38;
-  coatBody.castShadow = true;
-  const coatCollar = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.1, 0.12, 0.2, 0.015), hm.curtainDampCloth),
-  );
-  coatCollar.position.y = -0.06;
-  coatGroup.add(coatHook, coatBody, coatCollar);
-  coatGroup.position.set(-hw + 0.035, 1.62, 0.55);
-  g.propsGroup.add(coatGroup);
-
-  // Crumpled discarded paper on the floor by the chair
-  const crumple = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), hm.paperRegister));
-  crumple.scale.set(1, 0.55, 0.9);
-  crumple.position.set(-0.55, 0.035, 0.34);
-  crumple.rotation.y = 0.7;
-  g.propsGroup.add(crumple);
-
-  // Cross-ceiling exposed conduit run with junction box near the north wall
-  const ceilConduit = createCableConduitRun(hm, W - 0.3, 'x', 0.015, true);
-  ceilConduit.position.set(0, H - 0.07, -hd + 0.52);
-  g.surroundGroup.add(ceilConduit);
-
   // Surface grime/scuff/moisture decals
   addSurfaceDecal(g.groundGroup, hm.decalScuff, 1.1, 0.95, [-0.2, 0.005, -0.18], [-Math.PI / 2, 0, 0.2]);
   addSurfaceDecal(g.groundGroup, hm.decalScuff, 0.85, 0.7, [0.58, 0.005, 0.88], [-Math.PI / 2, 0, -0.3]);
   addSurfaceDecal(g.surroundGroup, hm.decalRustStreak, 0.45, 0.95, [hw - 0.008, 0.95, -0.2], [0, -Math.PI / 2, 0]);
   addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.72, 0.56, [-hw + 0.008, 0.38, 0.72], [0, Math.PI / 2, 0]);
-  addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.62, 0.5, [-0.72, 0.46, -hd + 0.008], [0, 0, 0]);
-  addSurfaceDecal(g.groundGroup, hm.decalScuff, 0.9, 0.7, [0.7, 0.005, 0.95], [-Math.PI / 2, 0, 0.4]);
 
   // Dust drifting in the T8 tube light beam
   const dust = createRoomDustField([-0.08, 1.48, benchZ + 0.28], [1.9, 1.9, 1.5], 0xb8c5c2, 65, 301, g.propsGroup);
@@ -464,11 +417,6 @@ export function buildZ30GuardBooth(
   const update = (dt: number, elapsed: number) => {
     dust.update(elapsed);
     fanRotor.rotation.z -= dt * 1.4;
-    // Weak irregular brownout on the ageing T8 tube (slow hum + occasional brief dip)
-    const tubeBlip = Math.sin(elapsed * 13.7) > 0.93 ? -0.24 : 0;
-    const tubeLevel = Math.max(0.62, 0.96 + 0.04 * Math.sin(elapsed * 3.1) + tubeBlip);
-    primaryLight.intensity = (primaryLight.userData.baseIntensity as number) * tubeLevel;
-    tubeLampMat.emissiveIntensity = 1.5 + tubeLevel * 0.6;
     // Very slight monitor scanline flux on the weak blue-white fill
     monitorSpill.intensity =
       (monitorSpill.userData.baseIntensity as number) * (0.94 + 0.06 * Math.sin(elapsed * 7.5));
@@ -719,11 +667,9 @@ export function buildZ32SharedBathroom(
   tubeSteady.position.set(-0.28, H, -0.95);
   g.focalGroup.add(tubeSteady);
 
-  // Clone the shared flicker-tube material so sputter only drives this scene's diffuser.
-  const flickerLampMat = hm.lamp4000KFlicker.clone();
   const { group: tubeFlicker, tubeMesh: flickerTubeMesh } = createEnclosedTubeFixture(hm, {
     length: 1.32,
-    lampMat: flickerLampMat,
+    lampMat: hm.lamp4000KFlicker,
   });
   tubeFlicker.rotation.y = Math.PI / 2;
   tubeFlicker.position.set(-0.28, H, 1.35);
@@ -736,65 +682,12 @@ export function buildZ32SharedBathroom(
   vent.position.set(hw - 0.58, H - 0.02, -0.35);
   g.surroundGroup.add(vent);
 
-  // Overhead lagged water pipes running along the shower side with clamps + valve
-  const showerPipes: Array<[number, number]> = [
-    [hw - 0.14, 0.035],
-    [hw - 0.26, 0.026],
-  ];
-  for (const [px, pr] of showerPipes) {
-    const pipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(pr, pr, D - 0.5, 8), hm.pipeLagged));
-    pipe.rotation.x = Math.PI / 2;
-    pipe.position.set(px, 2.32, 0);
-    g.surroundGroup.add(pipe);
-    for (let cz = -hd + 0.5; cz <= hd - 0.5; cz += 1.2) {
-      const clamp = tagMesh(
-        new THREE.Mesh(new THREE.BoxGeometry(pr * 2 + 0.02, 0.05, 0.05), hm.steelDarkRack),
-      );
-      clamp.position.set(px, 2.32, cz);
-      g.surroundGroup.add(clamp);
-    }
-  }
-  const showerPipeValve = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 8), hm.brassAged),
-  );
-  showerPipeValve.rotation.x = Math.PI / 2;
-  showerPipeValve.position.set(hw - 0.14, 2.32, -0.3);
-  g.surroundGroup.add(showerPipeValve);
-
-  // Soap dish with cracked soap on the middle washbasin ledge
-  const soapDish = new THREE.Group();
-  const dish = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.16, 0.025, 0.11, 0.008), hm.ceramicChipped),
-  );
-  const soap = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.09, 0.03, 0.06, 0.01), hm.towelDamp),
-  );
-  soap.position.set(0.01, 0.026, 0);
-  soapDish.add(dish, soap);
-  soapDish.position.set(-hw + 0.24, 0.84, -0.28);
-  g.propsGroup.add(soapDish);
-
-  // Damp towel hanging on a west-wall hook, swaying gently in the stale air
-  const hangTowel = new THREE.Group();
-  const towelHook = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.045, 0.045), hm.brassAged));
-  const towelCloth = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.045, 0.6, 0.34, 0.012), hm.towelDamp),
-  );
-  towelCloth.position.y = -0.33;
-  towelCloth.castShadow = true;
-  hangTowel.add(towelHook, towelCloth);
-  hangTowel.position.set(-hw + 0.035, 1.52, 0.32);
-  hangTowel.userData.isDynamic = true;
-  g.propsGroup.add(hangTowel);
-
   // Damp standing water puddles & wall mold patches
   addSurfaceDecal(g.groundGroup, hm.decalWaterPuddle, 1.4, 1.65, [-0.42, 0.005, -0.52], [-Math.PI / 2, 0, 0.12]);
   addSurfaceDecal(g.groundGroup, hm.decalWaterPuddle, 1.1, 1.25, [0.35, 0.005, -0.35], [-Math.PI / 2, 0, -0.4]);
   addSurfaceDecal(g.groundGroup, hm.decalWaterPuddle, 0.95, 1.05, [-0.25, 0.005, -2.05], [-Math.PI / 2, 0, 0.3]);
   addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.9, 0.72, [0.15, 0.48, -hd + 0.008], [0, 0, 0]);
   addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.85, 0.68, [-hw + 0.008, 2.24, -1.2], [0, Math.PI / 2, 0]);
-  addSurfaceDecal(g.groundGroup, hm.decalWaterPuddle, 0.9, 1.0, [0.4, 0.005, 1.55], [-Math.PI / 2, 0, -0.2]);
-  addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.8, 0.6, [-0.3, 0.42, hd - 0.008], [0, Math.PI, 0]);
 
   const mistDust = createRoomDustField([-0.15, 1.15, -0.35], [2.4, 2.0, 4.4], 0xc2ceca, 80, 322, g.propsGroup);
 
@@ -821,7 +714,7 @@ export function buildZ32SharedBathroom(
       Math.sin(elapsed * 61.0 + 1.3) * 0.35 +
       Math.sin(elapsed * 7.3) * 0.2;
     const dropout = wave < -0.35 ? 0.14 : wave > 0.42 ? 1.0 : 0.78;
-    flickerLampMat.emissiveIntensity = 0.25 + dropout * 1.45;
+    hm.lamp4000KFlicker.emissiveIntensity = 0.25 + dropout * 1.45;
     flickerLight.intensity = (flickerLight.userData.baseIntensity as number) * (0.15 + dropout * 0.85);
 
     // Falling water droplets from the 3 taps
@@ -830,9 +723,6 @@ export function buildZ32SharedBathroom(
       d.mesh.position.y = d.startY - cycle * cycle * 0.18;
       d.mesh.scale.setScalar(cycle > 0.92 ? 0.01 : 1.0);
     }
-
-    // Hanging damp towel swings slowly with the stale air current
-    hangTowel.rotation.x = 0.03 * Math.sin(elapsed * 0.7);
   };
 
   return finalizeHorrorBundle(g, mats, update, {
@@ -981,18 +871,6 @@ export function buildZ35TapeArchive(
   );
   lowerShelf.position.y = 0.24;
   benchGroup.add(lowerShelf);
-
-  // Spare archive box with loose reels on the lower bench shelf
-  const spareBox = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.36, 0.2, 0.28, 0.008), hm.tapeOlive),
-  );
-  spareBox.position.set(0.42, 0.25, 0);
-  benchGroup.add(spareBox);
-  const spareReelA = createTapeReel(hm, 0.09);
-  spareReelA.position.set(0.36, 0.46, 0.02);
-  const spareReelB = createTapeReel(hm, 0.09);
-  spareReelB.position.set(0.5, 0.46, -0.02);
-  benchGroup.add(spareReelA, spareReelB);
   g.focalGroup.add(benchGroup);
 
   // Detailed reel-to-reel repair tape deck sitting centrally on the bench
@@ -1123,58 +1001,27 @@ export function buildZ35TapeArchive(
   g.surroundGroup.add(laggedPipe);
 
   // Hanging 2700K amber work lamp centered over the bench repair deck
-  // Clone the shared amber material so the tungsten hum dimming stays local.
-  const workLampMat = hm.lamp2700K.clone();
   const lampGroup = new THREE.Group();
   const cord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.92, 5), hm.concreteDark));
-  cord.position.y = -0.46;
+  cord.position.y = H - 0.46;
   const shade = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 10), hm.steelDarkRack));
-  shade.position.y = -0.96;
-  const bulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 1), workLampMat), {
+  shade.position.y = H - 0.96;
+  const bulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 1), hm.lamp2700K), {
     isEmissive: true,
   });
-  bulb.position.y = -1.03;
+  bulb.position.y = H - 1.03;
   const beamCone = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 1.18, 1.78, 12, 1, true), hm.beamWarm), {
     isOverlay: true,
   });
-  beamCone.position.y = -1.03 - 0.89;
+  beamCone.position.y = H - 1.03 - 0.89;
   beamCone.renderOrder = 4;
   beamCone.userData.isDynamic = true;
   lampGroup.add(cord, shade, bulb, beamCone);
-  lampGroup.position.set(-0.08, H, 0);
-  lampGroup.userData.isDynamic = true;
+  lampGroup.position.set(-0.08, 0, 0);
   g.focalGroup.add(lampGroup);
-
-  // Stacked archive boxes on the aisle floor, one tilted against the pile
-  const floorBoxes = new THREE.Group();
-  const floorBoxMats = [hm.tapeBrown, hm.tapeGrey, hm.tapeOlive];
-  for (let bi = 0; bi < 3; bi++) {
-    const fb = tagMesh(
-      new THREE.Mesh(createChamferedBoxGeometry(0.42, 0.3, 0.32, 0.01), floorBoxMats[bi]),
-    );
-    fb.position.set((bi - 1) * 0.06, bi === 2 ? 0.3 : 0, -bi * 0.04);
-    fb.rotation.y = bi * 0.09;
-    fb.castShadow = true;
-    floorBoxes.add(fb);
-  }
-  floorBoxes.position.set(-1.35, 0, 0.85);
-  g.propsGroup.add(floorBoxes);
-
-  // Dead unlit fluorescent fixture on the back shelf wall (failed tube, dark diffuser)
-  const deadFixture = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.9, 0.09, 0.16, 0.012), hm.steelDarkRack),
-  );
-  deadFixture.position.set(0.4, 2.55, -hd + 0.12);
-  const deadTube = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.8, 0.05, 0.1, 0.01), hm.concreteDark),
-  );
-  deadTube.position.set(0.4, 2.52, -hd + 0.12);
-  g.surroundGroup.add(deadFixture, deadTube);
 
   addSurfaceDecal(g.groundGroup, hm.decalScuff, 1.5, 0.9, [0.1, 0.005, 0.65], [-Math.PI / 2, 0, 0.15]);
   addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.85, 0.65, [hw - 0.008, 0.62, -0.9], [0, -Math.PI / 2, 0]);
-  addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.7, 0.55, [hw - 0.008, 0.55, -0.6], [0, -Math.PI / 2, 0]);
-  addSurfaceDecal(g.groundGroup, hm.decalScuff, 1.0, 0.7, [-0.6, 0.005, -0.8], [-Math.PI / 2, 0, -0.2]);
 
   const warmDust = createRoomDustField([-0.08, 1.38, 0], [2.2, 1.65, 1.7], 0xd9b88c, 75, 355, g.propsGroup);
 
@@ -1197,14 +1044,6 @@ export function buildZ35TapeArchive(
     // Slow reel-to-reel transport spin
     leftSpool.rotation.y += dt * 0.42;
     rightSpool.rotation.y += dt * 0.48;
-    // Hanging work lamp sways gently on its cord
-    lampGroup.rotation.z = 0.03 * Math.sin(elapsed * 0.6);
-    lampGroup.rotation.x = 0.02 * Math.sin(elapsed * 0.43);
-    // Tungsten hum with occasional brief dimming
-    const warmBlip = Math.sin(elapsed * 11.3) > 0.94 ? -0.18 : 0;
-    const warmLevel = Math.max(0.72, 0.95 + 0.05 * Math.sin(elapsed * 4.2) + warmBlip);
-    amberPrimary.intensity = (amberPrimary.userData.baseIntensity as number) * warmLevel;
-    workLampMat.emissiveIntensity = 1.6 + warmLevel * 0.55;
   };
 
   return finalizeHorrorBundle(g, mats, update, {
@@ -1452,14 +1291,6 @@ export function buildZ38SurveillanceRoom(
   extGroup.position.set(-hw + 0.12, 0.96, -0.78);
   g.propsGroup.add(extGroup);
 
-  // Wall-mounted record board beside the entry door (graphic marks only, no text)
-  const wallBoard = createRecordBoard(hm, 0.24, 0.32);
-  wallBoard.position.set(-hw + 0.035, 1.5, 0.95);
-  wallBoard.rotation.order = 'YXZ';
-  wallBoard.rotation.y = Math.PI / 2;
-  wallBoard.rotation.x = -Math.PI / 2;
-  g.focalGroup.add(wallBoard);
-
   // Scattered loose tape reels and tiny metallic screws on epoxy floor
   for (const [rx, rz] of [
     [-0.95, 0.42],
@@ -1478,59 +1309,6 @@ export function buildZ38SurveillanceRoom(
     g.propsGroup.add(screw);
   }
 
-  // Floor cable bundle running to the bench + loose coiled cable loop
-  const floorCable = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, benchD + 0.2, 6), hm.rubberMatDark),
-  );
-  floorCable.rotation.x = Math.PI / 2;
-  floorCable.position.set(-0.22, 0.04, benchZ);
-  g.propsGroup.add(floorCable);
-  const cableCoil = tagMesh(
-    new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.024, 6, 12), hm.rubberMatDark),
-  );
-  cableCoil.rotation.x = Math.PI / 2;
-  cableCoil.position.set(0.62, 0.03, benchZ + 0.1);
-  g.propsGroup.add(cableCoil);
-
-  // Chipped mug + stacked tape cassettes on the operator bench
-  const benchMug = new THREE.Group();
-  const mugBody = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.037, 0.09, 10), hm.steelOxidized),
-  );
-  mugBody.position.y = 0.045;
-  const mugRim = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.039, 0.004, 5, 10), hm.concreteDark));
-  mugRim.rotation.x = Math.PI / 2;
-  mugRim.position.y = 0.09;
-  benchMug.add(mugBody, mugRim);
-  benchMug.position.set(0.95, benchH, benchZ + 0.08);
-  g.propsGroup.add(benchMug);
-
-  for (let ci = 0; ci < 3; ci++) {
-    const cassette = tagMesh(
-      new THREE.Mesh(
-        createChamferedBoxGeometry(0.11, 0.02, 0.07, 0.004),
-        ci % 2 ? hm.tapeGrey : hm.tapeBrown,
-      ),
-    );
-    cassette.position.set(-1.15, benchH + 0.012 + ci * 0.02, benchZ + 0.1);
-    cassette.rotation.y = 0.12 * (ci - 1);
-    g.propsGroup.add(cassette);
-  }
-
-  // Worn duty boot left on the floor beside the bed
-  const boot = new THREE.Group();
-  const bootSole = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.12, 0.035, 0.26, 0.01), hm.rubberMatDark),
-  );
-  const bootUpper = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.11, 0.16, 0.13, 0.012), hm.steelDarkRack),
-  );
-  bootUpper.position.set(0, 0.09, -0.05);
-  boot.add(bootSole, bootUpper);
-  boot.position.set(hw - 1.18, 0, 0.32);
-  boot.rotation.y = -0.4;
-  g.propsGroup.add(boot);
-
   // --- CEILING: 1 dim cool 4000K lamp over bench + AC vent + cable conduits ---
   const { group: ceilingLamp } = createEnclosedTubeFixture(hm, {
     length: 1.28,
@@ -1547,20 +1325,7 @@ export function buildZ38SurveillanceRoom(
   acVent.position.set(1.22, H - 0.02, -0.4);
   g.surroundGroup.add(acVent);
 
-  // Second dead unlit ceiling tube opposite the working bench lamp
-  const deadTubeFixture = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(1.1, 0.08, 0.16, 0.012), hm.steelDarkRack),
-  );
-  deadTubeFixture.position.set(0.9, H - 0.05, 0.9);
-  const deadTubeGlass = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(1.0, 0.045, 0.1, 0.01), hm.concreteDark),
-  );
-  deadTubeGlass.position.set(0.9, H - 0.08, 0.9);
-  g.surroundGroup.add(deadTubeFixture, deadTubeGlass);
-
   addSurfaceDecal(g.groundGroup, hm.decalScuff, 1.4, 1.0, [-0.25, 0.005, -0.4], [-Math.PI / 2, 0, 0.08]);
-  addSurfaceDecal(g.surroundGroup, hm.decalRustStreak, 0.3, 0.7, [-hw + 0.008, 0.7, -0.78], [0, Math.PI / 2, 0]);
-  addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.7, 0.5, [1.6, 0.4, hd - 0.008], [0, Math.PI, 0]);
 
   const roomDust = createRoomDustField([-0.15, 1.35, -0.45], [3.2, 2.0, 2.8], 0xaebbc2, 85, 388, g.propsGroup);
 
@@ -1585,10 +1350,6 @@ export function buildZ38SurveillanceRoom(
       const pulse = Math.sin(elapsed * (entry.isRed ? 2.4 : 3.6) + entry.phase);
       entry.mesh.visible = pulse > -0.25;
     }
-    // Weak voltage dip on the bench lamp + faint CRT wall flux
-    const benchLevel = 0.95 + 0.05 * Math.sin(elapsed * 2.6) + (Math.sin(elapsed * 12.1) > 0.95 ? -0.16 : 0);
-    benchLamp.intensity = (benchLamp.userData.baseIntensity as number) * Math.max(0.75, benchLevel);
-    crtAmbient.intensity = (crtAmbient.userData.baseIntensity as number) * (0.92 + 0.08 * Math.sin(elapsed * 6.8));
   };
 
   return finalizeHorrorBundle(g, mats, update, {
@@ -1775,64 +1536,6 @@ export function buildZ40SpecimenRoom(
     g.propsGroup.add(glove);
   }
 
-  // Low stainless stool beside the processing bench with a draped worn cloth
-  const stool = new THREE.Group();
-  const stoolSeat = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 10), hm.stainlessBench),
-  );
-  stoolSeat.position.y = 0.46;
-  stool.add(stoolSeat);
-  const stoolLegs: Array<[number, number]> = [
-    [-0.13, -0.13],
-    [0.13, -0.13],
-    [-0.13, 0.13],
-    [0.13, 0.13],
-  ];
-  for (const [sx, sz] of stoolLegs) {
-    const leg = tagMesh(
-      new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 6), hm.stainlessBench),
-    );
-    leg.position.set(sx, 0.22, sz);
-    stool.add(leg);
-  }
-  stool.position.set(-0.95, 0, 0.2);
-  stool.rotation.y = 0.3;
-  g.propsGroup.add(stool);
-
-  const stoolCloth = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.3, 0.24, 0.24, 0.015), hm.apronWorn),
-  );
-  stoolCloth.position.set(-0.95, 0.58, 0.2);
-  stoolCloth.rotation.z = 0.08;
-  g.propsGroup.add(stoolCloth);
-
-  // Petri dish and small flask on the central bench
-  const petri = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10), hm.jarGlass),
-  );
-  petri.position.set(0.55, benchH + 0.012, 0.16);
-  const petriFill = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 10), hm.liquidMurky),
-  );
-  petriFill.position.set(0.55, benchH + 0.01, 0.16);
-  g.propsGroup.add(petri, petriFill);
-
-  const flask = new THREE.Group();
-  const flaskBody = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.13, 8), hm.jarGlass),
-  );
-  const flaskNeck = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.08, 8), hm.jarGlass),
-  );
-  flaskNeck.position.y = 0.1;
-  const flaskLiquid = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.048, 0.07, 8), hm.liquidMurky),
-  );
-  flaskLiquid.position.y = 0.02;
-  flask.add(flaskBody, flaskNeck, flaskLiquid);
-  flask.position.set(-0.55, benchH, -0.18);
-  g.propsGroup.add(flask);
-
   // --- WEST WALL: Stainless wheeled trolley with sealed jars + labelled tool rack (blurred labels) ---
   const trolley = new THREE.Group();
   for (const ty of [0.18, 0.78]) {
@@ -1873,11 +1576,6 @@ export function buildZ40SpecimenRoom(
   }
   toolRack.position.set(-hw + 0.022, 1.18, -0.42);
   g.focalGroup.add(toolRack);
-
-  // Wall conduit run along the west wall with junction box
-  const westDuct = createCableConduitRun(hm, D - 0.5, 'z', 0.03, true);
-  westDuct.position.set(-hw + 0.05, 2.42, 0);
-  g.surroundGroup.add(westDuct);
 
   // --- NORTH WALL: Laboratory sink with dripping tap + glassware drying rack ---
   const sinkGroup = new THREE.Group();
@@ -1942,10 +1640,8 @@ export function buildZ40SpecimenRoom(
     new THREE.Mesh(createChamferedBoxGeometry(0.48, 0.42, 0.48, 0.015), hm.steelDarkRack),
   );
   hoodDuct.position.y = H - 0.42;
-  // Clone the shared hood-lamp material so the mains-hum dip only affects this fixture.
-  const hoodLampMat = hm.lamp4500KGreen.clone();
   const hoodLamp = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(1.18, 0.045, 0.14, 0.012), hoodLampMat),
+    new THREE.Mesh(createChamferedBoxGeometry(1.18, 0.045, 0.14, 0.012), hm.lamp4500KGreen),
     { isEmissive: true },
   );
   hoodLamp.position.y = H - 0.71;
@@ -1978,8 +1674,6 @@ export function buildZ40SpecimenRoom(
   addSurfaceDecal(g.groundGroup, hm.decalChemicalSpill, 1.25, 1.05, [0.35, 0.005, 0.56], [-Math.PI / 2, 0, 0.35]);
   addSurfaceDecal(g.groundGroup, hm.decalChemicalSpill, 0.92, 0.85, [hw - 0.76, 0.005, 0.12], [-Math.PI / 2, 0, -0.25]);
   addSurfaceDecal(g.surroundGroup, hm.decalRustStreak, 0.42, 0.84, [-0.46, 0.55, -hd + 0.008], [0, 0, 0]);
-  addSurfaceDecal(g.surroundGroup, hm.decalMoldPatch, 0.75, 0.6, [0.6, 0.5, -hd + 0.008], [0, 0, 0]);
-  addSurfaceDecal(g.groundGroup, hm.decalChemicalSpill, 0.8, 0.7, [-0.8, 0.005, 0.6], [-Math.PI / 2, 0, -0.3]);
 
   const labDust = createRoomDustField([0, 1.48, 0], [2.4, 1.6, 2.0], 0xb2cab0, 62, 404, g.propsGroup);
 
@@ -2003,11 +1697,6 @@ export function buildZ40SpecimenRoom(
     const cycle = (elapsed * 0.85) % 1.0;
     labDrop.position.y = 1.09 - cycle * cycle * 0.24;
     labDrop.scale.setScalar(cycle > 0.92 ? 0.01 : 1.0);
-    // Clinical hood lamp with faint mains hum and occasional brief dip
-    const hoodBlip = Math.sin(elapsed * 14.2) > 0.94 ? -0.2 : 0;
-    const hoodLevel = Math.max(0.7, 0.94 + 0.06 * Math.sin(elapsed * 5.4) + hoodBlip);
-    hoodPrimary.intensity = (hoodPrimary.userData.baseIntensity as number) * hoodLevel;
-    hoodLampMat.emissiveIntensity = 1.5 + hoodLevel * 0.55;
   };
 
   return finalizeHorrorBundle(g, mats, update, {
@@ -2187,8 +1876,6 @@ export function buildZ43ObservationCorridor(
 
   // --- EAST WALL: 5 recessed wall lamp slots + faint floor reflections + small wall-mounted graphic record board ---
   const slotAngles = [-0.21, -0.105, 0, 0.105, 0.21];
-  // Clone the shared slot-lamp material so the voltage dip stays inside this corridor.
-  const slotLampMat = hm.lampWallSlot.clone();
   for (let i = 0; i < slotAngles.length; i++) {
     const th = slotAngles[i];
     const [sx, sz] = arcPoint(rOut - 0.02, th);
@@ -2197,7 +1884,7 @@ export function buildZ43ObservationCorridor(
     );
     slotFrame.position.set(sx, 1.38, sz);
     slotFrame.rotation.y = -th;
-    const slotLamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.32, 0.09), slotLampMat), {
+    const slotLamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.32, 0.09), hm.lampWallSlot), {
       isEmissive: true,
     });
     slotLamp.position.set(sx - 0.02, 1.59, sz);
@@ -2221,7 +1908,7 @@ export function buildZ43ObservationCorridor(
     const [clx, clz] = arcPoint(rMid, th);
     const cRecess = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 10), hm.steelDarkRack));
     cRecess.position.set(clx, H - 0.015, clz);
-    const cGlow = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.028, 10), slotLampMat), {
+    const cGlow = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.028, 10), hm.lampWallSlot), {
       isEmissive: true,
     });
     cGlow.position.set(clx, H - 0.02, clz);
@@ -2274,47 +1961,7 @@ export function buildZ43ObservationCorridor(
     }
     return cg;
   };
-  const realCurtain = new THREE.Group();
-  realCurtain.add(buildCurtainCluster(rIn + 0.18, 0.155, hm.curtainHeavyDark, false));
-  realCurtain.userData.isDynamic = true;
-  g.focalGroup.add(realCurtain);
-
-  // Wall vent grille + conduit drop on the east curved wall
-  const corridorVent = createWallVentGrille(hm, 0.5, 0.3);
-  const [ventX, ventZ] = arcPoint(rOut - 0.03, 0.05);
-  corridorVent.position.set(ventX, 1.7, ventZ);
-  corridorVent.rotation.y = -Math.PI / 2;
-  g.surroundGroup.add(corridorVent);
-
-  const dropConduit = createCableConduitRun(hm, 1.5, 'y', 0.015, false);
-  const [dcX, dcZ] = arcPoint(rOut - 0.04, -0.12);
-  dropConduit.position.set(dcX, 1.7, dcZ);
-  g.surroundGroup.add(dropConduit);
-
-  // Waste bin along the east wall near the southern alcove
-  const bin = new THREE.Group();
-  const binBody = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.42, 10), hm.steelDarkRack),
-  );
-  binBody.position.y = 0.21;
-  const binRim = tagMesh(
-    new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.012, 6, 10), hm.steelOxidized),
-  );
-  binRim.rotation.x = Math.PI / 2;
-  binRim.position.y = 0.42;
-  bin.add(binBody, binRim);
-  const [binX, binZ] = arcPoint(rOut - 0.35, 0.18);
-  bin.position.set(binX, 0, binZ);
-  g.propsGroup.add(bin);
-
-  // Damp coat draped over the observation chair back
-  const chairCoat = tagMesh(
-    new THREE.Mesh(createChamferedBoxGeometry(0.3, 0.5, 0.1, 0.015), hm.curtainDampCloth),
-  );
-  const [ccX, ccZ] = arcPoint(rIn + 0.88, -0.02);
-  chairCoat.position.set(ccX, 0.72, ccZ);
-  chairCoat.rotation.y = -Math.PI / 2 + 0.16;
-  g.propsGroup.add(chairCoat);
+  g.focalGroup.add(buildCurtainCluster(rIn + 0.18, 0.155, hm.curtainHeavyDark, false));
 
   // --- ONE-WAY GLASS PALE-GREY MIRROR REFLECTION DUPLICATE (placed just behind glass as subtle ghost reflection!) ---
   const ghostGroup = new THREE.Group();
@@ -2385,10 +2032,6 @@ export function buildZ43ObservationCorridor(
     addSurfaceDecal(g.groundGroup, hm.decalScuff, 0.72, 1.1, [scx, 0.006, scz], [-Math.PI / 2, 0, -th]);
   }
 
-  // Faint damp reflection pooling near the north end door
-  const [npX, npZ] = arcPoint(rMid, -halfArc + 0.12);
-  addSurfaceDecal(g.groundGroup, hm.decalWaterPuddle, 0.7, 0.9, [npX, 0.005, npZ], [-Math.PI / 2, 0, 0.2]);
-
   // Scale reference grid for Z43
   const grid = new THREE.GridHelper(10, 20, 0x6b7c74, 0x39443f);
   grid.position.y = 0.008;
@@ -2425,13 +2068,6 @@ export function buildZ43ObservationCorridor(
 
   const update = (_dt: number, elapsed: number) => {
     corridorDust.update(elapsed);
-    // Heavy curtain sways slowly in the still corridor air
-    realCurtain.rotation.y = 0.012 * Math.sin(elapsed * 0.5);
-    // Dim wall-slot lamp with an occasional brief voltage dip
-    const slotBlip = Math.sin(elapsed * 10.6) > 0.95 ? -0.18 : 0;
-    const slotLevel = Math.max(0.7, 0.93 + 0.07 * Math.sin(elapsed * 2.2) + slotBlip);
-    slotLightA.intensity = (slotLightA.userData.baseIntensity as number) * slotLevel;
-    slotLampMat.emissiveIntensity = 1.05 + slotLevel * 0.45;
   };
 
   return finalizeHorrorBundle(g, mats, update, {

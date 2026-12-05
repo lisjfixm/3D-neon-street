@@ -3,6 +3,7 @@ import { SceneMaterialLibrary } from './materials';
 import { STORY_HEIGHT } from './streetCurve';
 import { DynamicWireframeItem, WorldSceneBundle } from './types';
 import {
+  PedestrianRig,
   addContactShadow,
   addSkyMoonCloudsBirds,
   animateCarRig,
@@ -14,8 +15,6 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
-import type { PedestrianRig } from './geometryBuilders';
-import { createLanternString, createPacer, ActHandle } from './miniLifeActs';
 
 const RAILING_HEIGHT = 1.02;
 const BAR_COUNTER_HEIGHT = 1.04; // Chest height relative to 1.24m adult figure
@@ -1250,72 +1249,6 @@ export function buildSkybarWorld(
   railGuest.rotation.y = Math.PI;
   propsGroup.add(railGuest);
 
-  // 4) Extra patron pacing the midground seating aisle between the cocktail tables
-  const terracePacer: ActHandle = createPacer(mats, {
-    from: new THREE.Vector3(-2.4, 0, 0.7),
-    to: new THREE.Vector3(3.4, 0, 0.3),
-    period: 12,
-    seed: 5,
-    dark: true,
-  });
-  propsGroup.add(terracePacer.group);
-
-  // Standing guests lingering at the high cocktail tables, each holding a drink cup
-  const addStandingGuest = (
-    x: number,
-    z: number,
-    ry: number,
-    dark: boolean,
-    cupMat: THREE.MeshStandardMaterial,
-  ): THREE.Group => {
-    const guest = createScalePedestrian(mats, dark);
-    guest.position.set(x, 0, z);
-    guest.rotation.y = ry;
-    const cup = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.12, 6), cupMat), {
-      isEmissive: true,
-    });
-    const rig = guest.userData.pedRig as PedestrianRig | undefined;
-    if (rig) {
-      cup.position.set(0.01, -0.34, 0.09);
-      rig.armR.add(cup);
-    }
-    propsGroup.add(guest);
-    return guest;
-  };
-  const tableGuestA = addStandingGuest(-0.9, 3.45, Math.PI / 2, false, mats.neonMagenta);
-  const tableGuestB = addStandingGuest(5.2, 1.9, -Math.PI / 2, true, mats.neonCyan);
-
-  // Gently swaying lantern string draped over the rug lounge area
-  const loungeLanterns: ActHandle = createLanternString(mats, {
-    from: new THREE.Vector3(-6.8, 2.15, 2.4),
-    to: new THREE.Vector3(-3.2, 2.15, 0.2),
-    count: 5,
-    seed: 7,
-  });
-  propsGroup.add(loungeLanterns.group);
-
-  // Extra rear terrace planter balancing the shrub line along the right railing
-  const rearPlanter = createBarPlanter(mats, 1.8, 5);
-  rearPlanter.position.set(8.4, 0, -3.2);
-  rearPlanter.rotation.y = Math.PI / 2;
-  propsGroup.add(rearPlanter);
-
-  // Cocktail shaker & tipped bottle resting on the bar countertop (local bar space)
-  const shaker = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.062, 0.22, 6), mats.ductMetal));
-  shaker.position.set(-1.25, 0.14 + BAR_COUNTER_HEIGHT + 0.06, 1.12);
-  const shakerLid = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.05, 6), mats.metalPole));
-  shakerLid.position.set(-1.25, 0.14 + BAR_COUNTER_HEIGHT + 0.19, 1.12);
-  const counterBottle = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.05, 0.3, 6), mats.plantLeafGreen),
-  );
-  counterBottle.position.set(1.55, 0.14 + BAR_COUNTER_HEIGHT + 0.12, 1.12);
-  const bottleFoil = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.08, 6), mats.neonYellow),
-    { isEmissive: true },
-  );
-  bottleFoil.position.set(1.55, 0.14 + BAR_COUNTER_HEIGHT + 0.31, 1.12);
-  skybar.add(shaker, shakerLid, counterBottle, bottleFoil);
-
   // =========================================================================
   // 4. DISTANT HIGH-ANGLE CITY LIGHT SEA & MOVING VALLEY TRAFFIC BELOW
   // =========================================================================
@@ -1406,9 +1339,7 @@ export function buildSkybarWorld(
   fgTableLight.position.set(-2.9, 1.5, 4.9);
   const cornerLampLight = new THREE.PointLight(0xffc247, 12, 13, 1.75);
   cornerLampLight.position.set(cornerPolePos.x + 0.96, 2.75, cornerPolePos.z + 0.45);
-  const loungeWarmLight = new THREE.PointLight(0xffc94d, 10, 12, 1.78);
-  loungeWarmLight.position.set(-4.8, 1.9, 0.8);
-  lightsGroup.add(barKeyLight, fgTableLight, cornerLampLight, loungeWarmLight);
+  lightsGroup.add(barKeyLight, fgTableLight, cornerLampLight);
 
   // FILL: Canopy & railing electric cyan and magenta neon strips
   const barCyanFill = new THREE.PointLight(0x00ecff, 10, 14, 1.78);
@@ -1505,12 +1436,6 @@ export function buildSkybarWorld(
       railGuest.rotation.y = THREE.MathUtils.lerp(railGuest.rotation.y, Math.PI, Math.min(1, dt * 3));
     }
     animatePedestrianRig(railGuest, guestWalkPhase, gBlend, elapsed, 4.1);
-
-    // 3b. Midground aisle pacer, swaying lounge lantern string & lingering table guests
-    terracePacer.update(dt, elapsed);
-    loungeLanterns.update(dt, elapsed);
-    animatePedestrianRig(tableGuestA, 0, 0, elapsed, 1.7, { holdRightCup: true });
-    animatePedestrianRig(tableGuestB, 0, 0, elapsed, 3.2, { holdRightCup: true });
 
     // 4. Distant cars gliding along the dark avenue far below the rooftop
     for (const bc of belowCars) {

@@ -19,7 +19,6 @@ import {
   createWoodenPallet,
   tagMesh,
 } from './geometryBuilders';
-import { createHangingPowerCable } from './sceneOptimizer';
 
 const EMBANKMENT_Y = 1.65;
 const RAILING_HEIGHT = 1.02; // Chest height relative to 1.24m person
@@ -1081,7 +1080,6 @@ export function buildCanalWorld(
   addWaterStreak(0.54, 1.8, 1.9, 15.0, mats.reflWarm);
   addWaterStreak(0.56, -2.2, 1.9, 15.0, mats.reflCyan);
   addWaterStreak(0.68, 0.8, 2.2, 16.0, mats.waterReflMagenta);
-  addWaterStreak(0.52, 2.2, 1.4, 10.5, mats.reflWarm); // Moored skiff bow lantern reflection
 
   // Subtle flowing low-poly ripple current lines drifting along the canal surface
   interface WaterRippleDrift {
@@ -1148,13 +1146,6 @@ export function buildCanalWorld(
   boat2.position.copy(boat2Pt.pos);
   boat2.rotation.y = boat2Pt.frame.angleY + Math.PI + 0.08;
   focalGroup.add(boat2);
-
-  // Third moored skiff resting on the open right-channel water, gently buoyant with the swell
-  const skiffPt = getCanalOffset(0.52, 2.2, 0);
-  const mooredSkiff = createSmallBoat(mats);
-  mooredSkiff.position.copy(skiffPt.pos);
-  mooredSkiff.rotation.y = skiffPt.frame.angleY + Math.PI - 0.12;
-  focalGroup.add(mooredSkiff);
 
   // Two actively cruising canal boats gliding smoothly along the open left/center-left waterway!
   interface CruisingCanalBoat {
@@ -1234,40 +1225,6 @@ export function buildCanalWorld(
   const bargeSternHook = getCanalOffset(0.275, 5.4, 1.15).pos;
   addMooringRope(new THREE.Vector3(bollardPts[1].x, EMBANKMENT_Y + 0.36, bollardPts[1].z), bargeBowHook);
   addMooringRope(new THREE.Vector3(bollardPts[2].x, EMBANKMENT_Y + 0.36, bollardPts[2].z), bargeSternHook);
-
-  // Right-bank mooring bollard securing the open-channel skiff
-  const skiffBollardPt = getCanalOffset(0.52, CANAL_HALF_WIDTH - 0.55, EMBANKMENT_Y);
-  const skiffBollardBase = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.44, 8), mats.metalPole),
-  );
-  skiffBollardBase.position.set(skiffBollardPt.pos.x, EMBANKMENT_Y + 0.22, skiffBollardPt.pos.z);
-  const skiffBollardCap = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.1, 8), mats.metalPole),
-  );
-  skiffBollardCap.position.set(skiffBollardPt.pos.x, EMBANKMENT_Y + 0.48, skiffBollardPt.pos.z);
-  propsGroup.add(skiffBollardBase, skiffBollardCap);
-  const skiffBowHook = getCanalOffset(0.52, 2.2, 0.8).pos;
-  addMooringRope(
-    new THREE.Vector3(skiffBollardPt.pos.x, EMBANKMENT_Y + 0.36, skiffBollardPt.pos.z),
-    skiffBowHook,
-  );
-
-  // Overhead power cables sagging between right-bank lampposts and the warehouse frame
-  const lampCableA = getCanalOffset(0.155, CANAL_HALF_WIDTH + 1.25, EMBANKMENT_Y + 5.0);
-  const lampCableB = getCanalOffset(0.3, CANAL_HALF_WIDTH + 1.15, EMBANKMENT_Y + 5.0);
-  const quayCable = createHangingPowerCable(
-    [lampCableA.pos.x, lampCableA.pos.y, lampCableA.pos.z],
-    [lampCableB.pos.x, lampCableB.pos.y, lampCableB.pos.z],
-    0.5,
-    mats,
-  );
-  const whCable = createHangingPowerCable(
-    [whPt.pos.x, EMBANKMENT_Y + 4.0, whPt.pos.z],
-    [cranePt.pos.x, EMBANKMENT_Y + 4.2, cranePt.pos.z],
-    0.4,
-    mats,
-  );
-  propsGroup.add(quayCable, whCable);
 
   // Regular interval curved-arm lampposts marching along both stone embankments!
   const lamp1Pt = getCanalOffset(0.155, CANAL_HALF_WIDTH + 1.25, EMBANKMENT_Y);
@@ -1680,11 +1637,6 @@ export function buildCanalWorld(
     boat2.position.y = Math.sin(elapsed * 1.75 + 1.4) * 0.075;
     boat2.rotation.z = Math.sin(elapsed * 1.25 + 0.8) * 0.042;
     boat2.rotation.x = Math.cos(elapsed * 1.4 + 1.1) * 0.025;
-
-    // Moored open-channel skiff: gentle buoyant heave, roll & pitch on a slower swell rhythm
-    mooredSkiff.position.y = Math.sin(elapsed * 1.55 + 3.1) * 0.07;
-    mooredSkiff.rotation.z = Math.sin(elapsed * 1.15 + 2.2) * 0.04;
-    mooredSkiff.rotation.x = Math.cos(elapsed * 1.35 + 1.9) * 0.025;
 
     // 1b. Cruising canal boats gliding smoothly along the canal channel with pulsing wakes
     for (const cb of cruisingBoats) {

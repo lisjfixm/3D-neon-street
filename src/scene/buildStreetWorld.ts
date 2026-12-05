@@ -27,13 +27,6 @@ import {
   createVendingMachine,
   tagMesh,
 } from './geometryBuilders';
-import {
-  createCurbDrain,
-  createHangingPowerCable,
-  createHorizonMistBand,
-  createServiceKioskBox,
-  createTrafficCone,
-} from './sceneOptimizer';
 
 /**
  * Low-poly night market awning stall interior: stall mat, square wooden table & benches,
@@ -150,28 +143,6 @@ function createMarketPushcart(mats: SceneMaterialLibrary): THREE.Group {
   group.add(cargoA, cargoB, lampPost, lampGlow);
 
   addContactShadow(group, mats, 1.65, 2.35, 0.014);
-  return group;
-}
-
-/**
- * Low-poly street recycling bin: slatted dark body, lid, teal accent band & drop slit.
- */
-function createStreetBin(mats: SceneMaterialLibrary): THREE.Group {
-  const group = new THREE.Group();
-  const body = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.42, 0.6, 0.42, 0.04), mats.metalPole));
-  body.position.y = 0;
-  body.castShadow = true;
-  const lid = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.47, 0.08, 0.47, 0.03), mats.wallDarkB));
-  lid.position.y = 0.6;
-  const accent = tagMesh(
-    new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 0.06), mats.containerTeal),
-    { isEmissive: true },
-  );
-  accent.position.set(0, 0.38, 0.22);
-  const slit = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), mats.wallForeground));
-  slit.position.set(0, 0.55, 0.22);
-  group.add(body, lid, accent, slit);
-  addContactShadow(group, mats, 0.62, 0.62, 0.012);
   return group;
 }
 
@@ -1104,7 +1075,6 @@ export function buildStreetWorld(
 
   // Small hanging flags & string ornaments beneath the side shop signs along the market street
   const hangingFlagMats = [mats.awningMagenta, mats.awningTeal, mats.awningOchre, mats.awningViolet];
-  const buntingFlags: Array<{ mesh: THREE.Mesh; seed: number }> = [];
   for (const [ft, side] of [
     [0.125, 'left'] as const,
     [0.295, 'left'] as const,
@@ -1115,7 +1085,6 @@ export function buildStreetWorld(
     const pt = getStreetOffsetPoint(ft, lat, CURB_HEIGHT + 3.05);
     const bunting = new THREE.Group();
     bunting.position.copy(pt.position);
-    bunting.userData.isDynamic = true; // Pennants sway with the night breeze; keep local wireframe in sync
     const faceDir = side === 'right' ? pt.frame.right.clone().negate() : pt.frame.right.clone();
     bunting.rotation.y = Math.atan2(faceDir.x, faceDir.z);
     for (let i = 0; i < 6; i++) {
@@ -1126,7 +1095,6 @@ export function buildStreetWorld(
       pennant.rotation.x = Math.PI;
       pennant.position.set(fx, -0.18, 0.25);
       bunting.add(pennant);
-      buntingFlags.push({ mesh: pennant, seed: ft * 10 + i * 0.7 });
     }
     propsGroup.add(bunting);
   }
@@ -1157,85 +1125,6 @@ export function buildStreetWorld(
     createStreetBulbString(awningCornerNear, leftAwningMid, 0.62, 10, mats),
     createStreetBulbString(awningCornerFar, rightNextAwning, 0.36, 7, mats),
   );
-
-  // --- Overhead sagging utility cables spanning the road between opposite shopfronts ---
-  for (const [ct, sag] of [
-    [0.30, 0.95],
-    [0.44, 1.05],
-  ] as const) {
-    const ptL = getStreetOffsetPoint(ct, -(halfRoad + SIDEWALK_WIDTH * 0.55), 6.3);
-    const ptR = getStreetOffsetPoint(ct, halfRoad + SIDEWALK_WIDTH * 0.55, 6.0);
-    buildingsGroup.add(
-      createHangingPowerCable(
-        [ptL.position.x, 6.3, ptL.position.z],
-        [ptR.position.x, 6.0, ptR.position.z],
-        sag,
-        mats,
-      ),
-    );
-  }
-
-  // --- Flush curb storm drains tucked along the damp gutters ---
-  for (const [dt, dlateral] of [
-    [0.3, -(halfRoad + 0.3)],
-    [0.48, halfRoad + 0.3],
-  ] as const) {
-    const pt = getStreetOffsetPoint(dt, dlateral, 0.012);
-    const drain = createCurbDrain(mats);
-    drain.position.copy(pt.position);
-    drain.rotation.y = pt.frame.angleY;
-    propsGroup.add(drain);
-  }
-
-  // --- Safety traffic cones marking the crosswalk edges & pushcart bay ---
-  for (const [coneT, coneLateral] of [
-    [0.185, halfRoad + 0.55],
-    [0.185, -(halfRoad + 0.55)],
-    [0.26, halfRoad + 0.7],
-  ] as const) {
-    const pt = getStreetOffsetPoint(coneT, coneLateral, 0);
-    const cone = createTrafficCone(mats);
-    cone.position.copy(pt.position);
-    cone.rotation.y = pt.frame.angleY;
-    propsGroup.add(cone);
-  }
-
-  // --- Wall-side utility / air-water stand & recycling bin grounded against shop facades ---
-  const kioskPt = getStreetOffsetPoint(0.33, -(halfRoad + SIDEWALK_WIDTH - 0.25), CURB_HEIGHT);
-  const serviceKiosk = createServiceKioskBox(mats);
-  serviceKiosk.position.copy(kioskPt.position);
-  const kioskFaceDir = kioskPt.frame.right.clone();
-  serviceKiosk.rotation.y = Math.atan2(kioskFaceDir.x, kioskFaceDir.z);
-  propsGroup.add(serviceKiosk);
-
-  const binPt = getStreetOffsetPoint(0.4, halfRoad + SIDEWALK_WIDTH - 0.55, CURB_HEIGHT);
-  const streetBin = createStreetBin(mats);
-  streetBin.position.copy(binPt.position);
-  const binFaceDir = binPt.frame.right.clone().negate();
-  streetBin.rotation.y = Math.atan2(binFaceDir.x, binFaceDir.z);
-  propsGroup.add(streetBin);
-
-  // --- Distant blinking aviation-style beacons perched on far skyline towers ---
-  const streetBeacons: Array<{ mesh: THREE.Mesh; speed: number; phase: number }> = [];
-  // Heights sit just above the matching distant tower roofs (stories 9 flat ≈ 32.6m, stories 10 stepped ≈ 38.8m)
-  const beaconSpecs: Array<{ x: number; y: number; z: number; mat: THREE.MeshStandardMaterial; speed: number; phase: number }> = [
-    { x: -19, y: 33.3, z: -64, mat: mats.neonMagenta, speed: 1.3, phase: 0.2 },
-    { x: 9, y: 39.5, z: -66, mat: mats.neonCyan, speed: 1.05, phase: 2.4 },
-  ];
-  for (const b of beaconSpecs) {
-    const beacon = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), b.mat), {
-      isEmissive: true,
-    });
-    beacon.position.set(b.x, b.y, b.z);
-    beacon.userData.isDynamic = true;
-    buildingsGroup.add(beacon);
-    streetBeacons.push({ mesh: beacon, speed: b.speed, phase: b.phase });
-  }
-
-  // --- Thin extra cyan haze band softening the far midground street depth ---
-  const farStreetMist = createHorizonMistBand(mats, 26, 6, 'cyan');
-  farStreetMist.position.set(0, 3.4, -30);
-  buildingsGroup.add(farStreetMist);
 
   // Low-poly Cars (~4.3m = ~1 shop bay wide) cruising smoothly along both road lanes
   const streetLength = mainStreetCurve.getLength();
@@ -1317,12 +1206,6 @@ export function buildStreetWorld(
     // Right sidewalk walkers strolling past the landmark shop
     { mode: 'walk', t: 0.19, tMin: 0.07, tMax: 0.56, lateral: halfRoad + 1.85, dir: 1, speedMps: 1.32, rotOffset: 0, dark: false, seed: 6.3 },
     { mode: 'walk', t: 0.41, tMin: 0.08, tMax: 0.60, lateral: halfRoad + 1.35, dir: -1, speedMps: 1.22, rotOffset: 0, dark: true, seed: 7.9 },
-    // Extra midground-left walker on the inner sidewalk lane
-    { mode: 'walk', t: 0.4, tMin: 0.3, tMax: 0.55, lateral: -(halfRoad + 1.0), dir: 1, speedMps: 1.2, rotOffset: 0, dark: false, seed: 8.8 },
-    // Extra right-side stroller browsing toward the shopfronts
-    { mode: 'walk', t: 0.33, tMin: 0.22, tMax: 0.5, lateral: halfRoad + 2.2, dir: -1, speedMps: 1.15, rotOffset: 0, dark: true, seed: 9.6 },
-    // Idle patron pausing at the right vending machine
-    { mode: 'idle', t: 0.425, tMin: 0.42, tMax: 0.43, lateral: halfRoad + 1.4, dir: 1, speedMps: 0, rotOffset: Math.PI * 0.5, dark: false, seed: 10.2 },
   ];
   for (const p of pedSpecs) {
     const pt = getStreetOffsetPoint(p.t, p.lateral, CURB_HEIGHT);
@@ -1494,18 +1377,6 @@ export function buildStreetWorld(
       } else {
         animatePedestrianRig(p.mesh, 0, 0, elapsed, p.seed);
       }
-    }
-
-    // 3. Bunting pennants sway gently on the night breeze
-    for (const f of buntingFlags) {
-      f.mesh.rotation.z = Math.sin(elapsed * 1.5 + f.seed) * 0.18;
-      f.mesh.rotation.x = Math.PI + Math.sin(elapsed * 1.2 + f.seed) * 0.06;
-    }
-
-    // 4. Distant skyline beacons pulse on independent slow cycles
-    for (const b of streetBeacons) {
-      const pulse = 0.72 + 0.46 * (0.5 + 0.5 * Math.sin(elapsed * b.speed * Math.PI + b.phase));
-      b.mesh.scale.setScalar(pulse);
     }
   };
 

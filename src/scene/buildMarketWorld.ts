@@ -11,7 +11,6 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
-import type { PedestrianRig } from './geometryBuilders';
 import {
   addGroundReflectionBand,
   buildNeonNightSky,
@@ -200,7 +199,6 @@ export function buildMarketWorld(
   const canopyPalette = [mats.awningMagenta, mats.awningTeal, mats.awningOchre, mats.awningRedBrown];
   const clothPalette = [mats.burlapTan, mats.sofaPlum, mats.containerTeal, mats.awningViolet];
   const stallZs = [6.4, 1.4, -3.6, -8.6, -13.6, -18.6, -23.6];
-  const stringBulbs: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; phase: number }> = [];
 
   for (let i = 0; i < stallZs.length; i++) {
     const sz = stallZs[i];
@@ -248,9 +246,7 @@ export function buildMarketWorld(
           { isEmissive: true },
         );
         bulb.position.copy(pt);
-        bulb.userData.isDynamic = true;
         targetGrp.add(bulb);
-        stringBulbs.push({ mesh: bulb, baseX: pt.x, baseY: pt.y, phase: i * 0.9 + b * 0.55 });
       }
     }
   }
@@ -359,30 +355,6 @@ export function buildMarketWorld(
     propsGroup.add(v.rig);
   }
 
-  // The middle visitor carries a small paper shopping bag in the right hand
-  const shopperRig = visitors[1].rig.userData.pedRig as PedestrianRig;
-  const shopBag = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.16, 0.2, 0.1, 0.02), mats.burlapTan));
-  shopBag.position.set(0, -0.46, 0.02);
-  shopperRig.armR.add(shopBag);
-
-  // Stall vendors minding their tables (left & right rows)
-  const vendorL = createScalePedestrian(mats, false);
-  vendorL.position.set(-5.75, 0.04, 6.4);
-  vendorL.rotation.y = Math.PI * 0.5; // face the aisle (+X)
-  const vendorR = createScalePedestrian(mats, true);
-  vendorR.position.set(5.75, 0.04, -3.6);
-  vendorR.rotation.y = -Math.PI * 0.5; // face the aisle (-X)
-  propsGroup.add(vendorL, vendorR);
-  const vendorLRig = vendorL.userData.pedRig as PedestrianRig;
-  const vendorRRig = vendorR.userData.pedRig as PedestrianRig;
-
-  // A shopper browsing the goods at the left second stall
-  const browseShopper = createScalePedestrian(mats, true);
-  browseShopper.position.set(-3.55, 0.04, 1.4);
-  browseShopper.rotation.y = -Math.PI * 0.5; // face the stall (-X)
-  propsGroup.add(browseShopper);
-  const browseRig = browseShopper.userData.pedRig as PedestrianRig;
-
   // =========================================================================
   // 4. LIGHTING RIG (60% Dark Base, 20% Warm Stall Bulbs, 20% Neon Accents)
   // =========================================================================
@@ -448,28 +420,6 @@ export function buildMarketWorld(
         v.walkP += spd * dt * 5.0;
       }
       animatePedestrianRig(v.rig, v.walkP, blend, elapsed, v.phase);
-    }
-
-    // Stall vendors: idle breathing with occasional tidying / beckoning gestures
-    animatePedestrianRig(vendorL, 0, 0, elapsed, 9.2);
-    vendorLRig.armR.rotation.x = -0.3 - (0.5 + 0.5 * Math.sin(elapsed * 0.5)) * 0.9;
-    vendorLRig.armL.rotation.x = -0.2;
-    animatePedestrianRig(vendorR, 0, 0, elapsed, 10.7);
-    vendorRRig.armL.rotation.x = -0.3 - (0.5 + 0.5 * Math.sin(elapsed * 0.42 + 1.2)) * 0.8;
-    vendorRRig.armR.rotation.x = -0.25;
-
-    // Browsing shopper leaning in, reaching toward the goods then stepping back
-    animatePedestrianRig(browseShopper, 0, 0, elapsed, 11.4);
-    const lean = 0.5 + 0.5 * Math.sin(elapsed * 0.38 + 0.7);
-    browseRig.armR.rotation.x = -0.3 - lean * 1.0;
-    browseRig.upperBody.rotation.x = 0.06 + lean * 0.1;
-    browseRig.head.rotation.x = 0.1 + lean * 0.12;
-
-    // Overhead bulb strings swaying gently in the night breeze
-    for (let i = 0; i < stringBulbs.length; i++) {
-      const sb = stringBulbs[i];
-      sb.mesh.position.x = sb.baseX + Math.sin(elapsed * 1.1 + sb.phase) * 0.03;
-      sb.mesh.position.y = sb.baseY + Math.sin(elapsed * 1.4 + sb.phase * 1.3) * 0.025;
     }
   };
 

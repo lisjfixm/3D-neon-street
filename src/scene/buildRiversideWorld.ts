@@ -9,7 +9,6 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
-import type { PedestrianRig } from './geometryBuilders';
 import {
   addGroundReflectionBand,
   buildNeonNightSky,
@@ -71,25 +70,6 @@ function createMooredDinghy(mats: SceneMaterialLibrary): THREE.Group {
   bowLamp.position.set(0, 0.44, 1.18);
 
   g.add(hull, seatA, seatB, bowLamp);
-  return g;
-}
-
-/**
- * Tiny low-poly park duck (body pivot at waterline) drifting on the pond.
- */
-function createParkDuck(mats: SceneMaterialLibrary): THREE.Group {
-  const g = new THREE.Group();
-  g.userData.isDynamic = true;
-  const body = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.2, 0.13, 0.3, 0.04), mats.ceramicCream));
-  body.position.y = 0.06;
-  const head = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.1, 0.1, 0.1, 0.03), mats.ceramicCream));
-  head.position.set(0, 0.17, 0.14);
-  const beak = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.07), mats.neonOrange));
-  beak.position.set(0, 0.15, 0.22);
-  const tail = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.1), mats.ceramicCream));
-  tail.position.set(0, 0.12, -0.16);
-  tail.rotation.x = -0.4;
-  g.add(body, head, beak, tail);
   return g;
 }
 
@@ -231,78 +211,6 @@ export function buildRiversideWorld(
   dinghy.position.set(pierX + 4.35, WATER_Y + 0.04, pierZ - 0.4);
   dinghy.rotation.y = 0.16;
   propsGroup.add(dinghy);
-
-  // Slack mooring rope from dinghy bow to the pier pile
-  const moorCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(pierX + 4.3, WATER_Y + 0.42, pierZ + 0.7),
-    new THREE.Vector3(pierX + 3.7, WATER_Y + 0.24, pierZ + 0.4),
-    new THREE.Vector3(pierX + 3.05, BANK_Y - 0.4, pierZ),
-  );
-  const moorRope = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(moorCurve, 8, 0.022, 4, false), mats.burlapTan));
-  propsGroup.add(moorRope);
-
-  // Warm bollard lamps at the pier entrance corners
-  for (const bx of [-1.5, 1.5]) {
-    const bollard = new THREE.Group();
-    const stem = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 6), mats.metalPole));
-    stem.position.y = 0.31;
-    const cap = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.12), mats.neonYellow), {
-      isEmissive: true,
-    });
-    cap.position.y = 0.6;
-    bollard.add(stem, cap);
-    bollard.position.set(bx, 0.06, -3.0);
-    pierGroup.add(bollard);
-  }
-
-  // Patient angler at the pier end with rod, line & bobber over the river
-  const anglerX = pierX + 2.65;
-  const anglerZ = pierZ + 2.4;
-  const pierDeckY = BANK_Y - 0.46;
-  const angler = createScalePedestrian(mats, true);
-  angler.position.set(anglerX, pierDeckY, anglerZ);
-  angler.rotation.y = Math.PI / 2; // face the river (+X)
-  propsGroup.add(angler);
-  const anglerRig = angler.userData.pedRig as PedestrianRig;
-
-  const rodPivot = new THREE.Group();
-  rodPivot.userData.isDynamic = true;
-  rodPivot.position.set(anglerX + 0.28, pierDeckY + 0.72, anglerZ);
-  const rodGeo = new THREE.CylinderGeometry(0.012, 0.02, 1.7, 5);
-  rodGeo.translate(0, 0.85, 0);
-  const rod = tagMesh(new THREE.Mesh(rodGeo, mats.woodBrown));
-  rodPivot.add(rod);
-  rodPivot.rotation.z = -1.02; // lean out over the water
-  propsGroup.add(rodPivot);
-
-  const rodTip = new THREE.Vector3(
-    anglerX + 0.28 + Math.sin(1.02) * 1.7,
-    pierDeckY + 0.72 + Math.cos(1.02) * 1.7,
-    anglerZ,
-  );
-  const bobber = tagMesh(new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), mats.lifebuoyOrange), {
-    isEmissive: true,
-  });
-  bobber.userData.isDynamic = true;
-  bobber.position.set(rodTip.x + 0.25, WATER_Y + 0.05, anglerZ + 0.1);
-  propsGroup.add(bobber);
-  const lineLen = rodTip.y - (WATER_Y + 0.05);
-  const fishLine = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.008, lineLen, 0.008), mats.metalPole));
-  fishLine.position.set(rodTip.x + 0.12, WATER_Y + 0.05 + lineLen * 0.5, anglerZ + 0.05);
-  fishLine.rotation.z = 0.075;
-  propsGroup.add(fishLine);
-
-  // Duck family drifting in slow circles on the park pond
-  const ducks: Array<{ g: THREE.Group; r: number; speed: number; phase: number }> = [];
-  for (const [r, speed, phase] of [
-    [1.7, 0.16, 0.0],
-    [2.1, 0.13, 2.2],
-    [2.45, 0.11, 4.1],
-  ]) {
-    const duck = createParkDuck(mats);
-    ducks.push({ g: duck, r, speed, phase });
-    propsGroup.add(duck);
-  }
 
   // Small park pond inland (left midground) reflecting warm yellow park lamps
   const pondX = -8.6;
@@ -480,27 +388,6 @@ export function buildRiversideWorld(
     dinghy.position.y = WATER_Y + 0.04 + Math.sin(elapsed * 1.35) * 0.045;
     dinghy.rotation.z = Math.sin(elapsed * 1.05 + 0.4) * 0.045;
     dinghy.rotation.x = Math.cos(elapsed * 0.85) * 0.028;
-
-    // 1b. Angler idle breathing, rod micro-sway & bobber ripple bobbing
-    animatePedestrianRig(angler, 0, 0, elapsed, 3.1);
-    anglerRig.armR.rotation.x = -0.85 + Math.sin(elapsed * 0.9) * 0.03;
-    anglerRig.armL.rotation.x = -0.35;
-    rodPivot.rotation.z = -1.02 + Math.sin(elapsed * 0.9 + 0.6) * 0.02;
-    bobber.position.y = WATER_Y + 0.05 + Math.sin(elapsed * 2.2) * 0.02;
-    bobber.rotation.y += dt * 0.4;
-
-    // 1c. Duck family paddling slow circles on the pond
-    for (let i = 0; i < ducks.length; i++) {
-      const d = ducks[i];
-      const a = elapsed * d.speed + d.phase;
-      d.g.position.set(
-        pondX + Math.cos(a) * d.r,
-        BANK_Y + 0.13 + Math.sin(elapsed * 1.8 + d.phase) * 0.012,
-        pondZ + Math.sin(a) * d.r,
-      );
-      d.g.rotation.y = -a; // face along the tangent of travel
-      d.g.rotation.z = Math.sin(elapsed * 2.4 + d.phase) * 0.05;
-    }
 
     // 2. Evening park walkers following the curving riverside path
     const nextZA = -1.2 + (Math.tanh(Math.sin(elapsed * 0.22) * 2.0) / Math.tanh(2.0)) * 7.2;

@@ -16,8 +16,6 @@ import {
   createWoodenPallet,
   tagMesh,
 } from './geometryBuilders';
-import { createPacer } from './miniLifeActs';
-import { createHangingPowerCable, createHorizonMistBand } from './sceneOptimizer';
 
 const RAILING_BAY_WIDTH = 1.65;
 const RAILING_HEIGHT = 1.02; // Chest height relative to 1.24m person
@@ -967,92 +965,6 @@ function createCatAndBowl(mats: SceneMaterialLibrary): {
  * Distant City High-Rise with uneven warm yellow + cold white windows (some rows fully dark),
  * rooftop machinery rooms, AC-unit rows, small terraces, and slim antennas.
  */
-/**
- * Rooftop utility cluster: two low-poly AC outdoor units with fan grilles & top louvers,
- * a mushroom vent cowl, and a corner drain downpipe with clamps. Every piece rests
- * flush on the concrete deck (y = 0) with a soft contact shadow.
- */
-function createRooftopUtilityUnits(mats: SceneMaterialLibrary): THREE.Group {
-  const group = new THREE.Group();
-
-  const addAcUnit = (cx: number, cz: number, w: number, h: number, d: number) => {
-    const unit = new THREE.Group();
-    const chassis = tagMesh(
-      new THREE.Mesh(createChamferedBoxGeometry(w, h, d, 0.05), mats.ductMetal),
-    );
-    chassis.position.y = h * 0.5;
-    chassis.castShadow = true;
-    chassis.receiveShadow = true;
-    unit.add(chassis);
-
-    // Front fan ring + hub + horizontal grille bars facing the open terrace (+Z)
-    const fanRing = tagMesh(
-      new THREE.Mesh(new THREE.TorusGeometry(h * 0.3, 0.035, 5, 10), mats.metalPole),
-    );
-    fanRing.position.set(0, h * 0.52, d * 0.5 + 0.012);
-    const fanHub = tagMesh(
-      new THREE.Mesh(new THREE.CylinderGeometry(h * 0.1, h * 0.1, 0.05, 8), mats.metalPole),
-    );
-    fanHub.rotation.x = Math.PI / 2;
-    fanHub.position.set(0, h * 0.52, d * 0.5 + 0.02);
-    unit.add(fanRing, fanHub);
-    for (const bar of [-0.16, 0, 0.16]) {
-      const grille = tagMesh(
-        new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.035, 0.03), mats.metalPole),
-      );
-      grille.position.set(0, h * 0.52 + bar * h, d * 0.5 + 0.02);
-      unit.add(grille);
-    }
-    // Top louver slats
-    for (let s = 0; s < 3; s++) {
-      const slat = tagMesh(
-        new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.035, d * 0.18), mats.metalPole),
-      );
-      slat.position.set(0, h + 0.02, -d * 0.22 + s * d * 0.22);
-      unit.add(slat);
-    }
-    unit.position.set(cx, 0, cz);
-    group.add(unit);
-  };
-
-  addAcUnit(-0.1, 0, 0.98, 0.66, 0.58);
-  addAcUnit(1.35, 0.18, 0.8, 0.56, 0.5);
-
-  // Mushroom vent cowl between the units
-  const ventBase = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.22, 8), mats.ductMetal),
-  );
-  ventBase.position.set(0.62, 0.11, 0.42);
-  const ventCap = tagMesh(
-    new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.22, 8), mats.roofDark),
-  );
-  ventCap.position.set(0.62, 0.33, 0.42);
-  group.add(ventBase, ventCap);
-
-  // Corner drain downpipe with two clamps and a bottom outlet elbow
-  const pipeH = 1.9;
-  const downpipe = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, pipeH, 6), mats.ductMetal),
-  );
-  downpipe.position.set(-0.72, pipeH * 0.5, 0.18);
-  downpipe.castShadow = true;
-  for (const cy of [0.5, 1.35]) {
-    const clamp = tagMesh(
-      new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.12), mats.metalPole),
-    );
-    clamp.position.set(-0.72, cy, 0.18);
-    group.add(clamp);
-  }
-  const elbow = tagMesh(
-    new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.12), mats.ductMetal),
-  );
-  elbow.position.set(-0.62, 0.06, 0.18);
-  group.add(downpipe, elbow);
-
-  addContactShadow(group, mats, 2.6, 1.1, 0.014);
-  return group;
-}
-
 function createDistantCityTower(
   mats: SceneMaterialLibrary,
   w: number,
@@ -1441,51 +1353,6 @@ export function buildRooftopWorld(
   planter5.rotation.y = Math.PI / 2;
   propsGroup.add(planter1, planter2, planter3, planter4, planter5);
 
-  // Collect shrub/frond foliage for a gentle night-breeze sway in the update loop
-  const swayLeaves: Array<{ obj: THREE.Object3D; baseZ: number; phase: number }> = [];
-  const leafMats = new Set<THREE.Material>([
-    mats.plantLeafGreen,
-    mats.shrubDark,
-    mats.shrubTeal,
-  ]);
-  let leafIdx = 0;
-  for (const planter of [planter1, planter2, planter4, planter5]) {
-    planter.traverse((child) => {
-      if (child instanceof THREE.Mesh && leafMats.has(child.material as THREE.Material)) {
-        // Keep animated foliage out of the static batching so its per-frame sway survives
-        child.userData.isDynamic = true;
-        swayLeaves.push({
-          obj: child,
-          baseZ: child.rotation.z,
-          phase: leafIdx * 1.37,
-        });
-        leafIdx += 1;
-      }
-    });
-  }
-
-  // Rooftop utility cluster: AC outdoor units, mushroom vent, drain downpipe along the far wall
-  const utilityUnits = createRooftopUtilityUnits(mats);
-  utilityUnits.position.set(-8.3, 0, minZ + 0.72);
-  utilityUnits.rotation.y = 0.12;
-  propsGroup.add(utilityUnits);
-
-  // Sagging overhead power cables strung between far-wall antennas and the right terrace rail
-  const cableFar = createHangingPowerCable(
-    [-9.6, 3.35, minZ + 0.35],
-    [-3.2, 3.05, minZ + 0.35],
-    0.55,
-    mats,
-  );
-  const cableSide = createHangingPowerCable(
-    [maxX - 0.3, 3.1, 1.4],
-    [6.9, 2.9, -3.0],
-    0.45,
-    mats,
-  );
-  groundGroup.add(cableFar);
-  focalGroup.add(cableSide);
-
   // Corner clutter zone (mid-left corner): old wooden pallets, crates, plastic buckets & billboard frame
   const palletStack = createWoodenPallet(mats, 3);
   palletStack.position.set(-8.1, 0, -4.6);
@@ -1593,22 +1460,6 @@ export function buildRooftopWorld(
   }
   propsGroup.add(person);
 
-  // Second terrace pacer strolling the front-left edge, pausing to glance out over the street
-  const terracePacer = createPacer(mats, {
-    from: new THREE.Vector3(-8.4, 0, 4.7),
-    to: new THREE.Vector3(-2.4, 0, 5.5),
-    period: 10.5,
-    seed: 2.2,
-  });
-  propsGroup.add(terracePacer.group);
-
-  // Leaning figure resting against the right perimeter railing, gazing down at the night street
-  const leaner = createScalePedestrian(mats, true);
-  leaner.position.set(maxX - 0.42, 0, 2.4);
-  leaner.rotation.y = Math.PI / 2; // Facing outward over the right railing
-  leaner.rotation.z = 0.07; // Casual lean onto the rail
-  propsGroup.add(leaner);
-
   // =========================================================================
   // 4. DISTANT CITY LIGHT SEA: HIGH-RISES, SKYBRIDGES, SIGN BLOCKS & HAZE
   // =========================================================================
@@ -1682,13 +1533,6 @@ export function buildRooftopWorld(
     t.position.set(cs.x, -26, cs.z);
     surroundGroup.add(t);
   }
-
-  // Layered night haze: purple band softening the near skyline, thin cyan veil on the far towers
-  const skylineMist = createHorizonMistBand(mats, 70, 10, 'purple');
-  skylineMist.position.set(0, 7.5, -55);
-  const farHaze = createHorizonMistBand(mats, 84, 12, 'cyan');
-  farHaze.position.set(0, 11, -72);
-  surroundGroup.add(skylineMist, farHaze);
 
   // Distant valley avenue cars gliding slowly between the high-rises far below
   const valleyCars: Array<{
@@ -1837,15 +1681,6 @@ export function buildRooftopWorld(
       hangingCloths[i].rotation.x = 0.08 + Math.sin(elapsed * 2.1 + i * 0.85) * 0.13;
     }
     catTail.rotation.y = Math.sin(elapsed * 2.4) * 0.24;
-
-    // 2b. Terrace pacer strolls the front edge; railing-leaning figure breathes idly
-    terracePacer.update(dt, elapsed);
-    animatePedestrianRig(leaner, 0, 0, elapsed, 6.1);
-
-    // 2c. Planter shrubs & fronds swaying gently in the rooftop night breeze
-    for (const sl of swayLeaves) {
-      sl.obj.rotation.z = sl.baseZ + Math.sin(elapsed * 1.7 + sl.phase) * 0.05;
-    }
 
     // 3. Distant cars gliding along the city avenue far below
     for (const vc of valleyCars) {
