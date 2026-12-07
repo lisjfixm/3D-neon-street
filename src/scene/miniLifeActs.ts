@@ -3,6 +3,13 @@ import { SceneMaterialLibrary } from './materials';
 import { createScalePedestrian, animatePedestrianRig, tagMesh } from './geometryBuilders';
 import type { SceneId, WorldSceneBundle } from './types';
 import { computeHoverShadowFade, HOVER_SHADOW_MIN_HEIGHT } from './hoverShadow';
+import type { ActHandle } from './acts/actHandle';
+import { createWaterRipple } from './acts/waterRipples';
+import { createPendulumLamp } from './acts/pendulumLamp';
+import { createWavingFlag } from './acts/wavingFlag';
+import { createStrayDog } from './acts/strayDog';
+
+export type { ActHandle };
 
 // Shared soft blob shadow plane for hovering actors. The shadow sits on the
 // floor plane inside a wrapper group, so it follows the actor's horizontal
@@ -34,11 +41,6 @@ function createHoverShadow(
  * strings. Each act returns a group plus an update callback; the host world's
  * extra update loop drives them every frame.
  */
-
-export interface ActHandle {
-  group: THREE.Group;
-  update: (dt: number, elapsed: number) => void;
-}
 
 export interface PacerOptions {
   from: THREE.Vector3;
@@ -123,6 +125,7 @@ export interface BirdFlybyOptions {
   period?: number;
   seed?: number;
   reverse?: boolean;
+  mat?: THREE.MeshStandardMaterial;
 }
 
 export function createBirdFlyby(mats: SceneMaterialLibrary, opts: BirdFlybyOptions): ActHandle {
@@ -134,7 +137,7 @@ export function createBirdFlyby(mats: SceneMaterialLibrary, opts: BirdFlybyOptio
   const arc = opts.arc ?? 1.1;
   const dir = opts.reverse ? -1 : 1;
 
-  const bodyMat = mats.pedestrianDark;
+  const bodyMat = opts.mat ?? mats.pedestrianDark;
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.22), bodyMat);
   const wingGeo = new THREE.BoxGeometry(0.02, 0.02, 0.16);
   const wingL = new THREE.Group();
@@ -1422,6 +1425,72 @@ export function attachMiniLife(
   for (const p of pigeonScenes) {
     if (p.sid !== id) continue;
     push(createPigeon(mats, { pos: p.pos, seed: p.seed }), 'ground');
+  }
+
+  // Expanding water rings over canal / dock / sea / river / lake surfaces.
+  const rippleScenes: Array<{ sid: SceneId; base: THREE.Vector3; seed: number }> = [
+    { sid: 'canal', base: new THREE.Vector3(-1.5, 0.1, -5.0), seed: 251 },
+    { sid: 'dock', base: new THREE.Vector3(1.5, 0.1, -6.0), seed: 252 },
+    { sid: 'boardwalk', base: new THREE.Vector3(1.0, 0.1, -14.0), seed: 253 },
+    { sid: 'riverside', base: new THREE.Vector3(6.5, 0.0, -8.0), seed: 254 },
+    { sid: 'village', base: new THREE.Vector3(3.0, 0.1, -4.0), seed: 255 },
+  ];
+  for (const r of rippleScenes) {
+    if (r.sid !== id) continue;
+    push(createWaterRipple(mats, { base: r.base, seed: r.seed }), 'ground');
+  }
+
+  // Swinging pendant lamps hanging from overhangs and reading tables.
+  const lampScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number; mat: THREE.MeshStandardMaterial }> = [
+    { sid: 'skybar', pos: new THREE.Vector3(-1.2, 2.4, 0.0), seed: 262, mat: mats.neonYellow },
+    { sid: 'rooftop', pos: new THREE.Vector3(1.2, 2.2, -1.2), seed: 263, mat: mats.kioskGlow },
+    { sid: 'boardwalk', pos: new THREE.Vector3(0.0, 3.0, -18.0), seed: 264, mat: mats.neonYellow },
+    { sid: 'cinema', pos: new THREE.Vector3(1.6, 3.0, -1.0), seed: 265, mat: mats.kioskGlow },
+  ];
+  for (const l of lampScenes) {
+    if (l.sid !== id) continue;
+    push(createPendulumLamp(mats, { pos: l.pos, seed: l.seed, mat: l.mat }), 'props');
+  }
+
+  // Waving pennant flags on slim poles.
+  const flagScenes: Array<{ sid: SceneId; pos: THREE.Vector3; facing: number; seed: number; mat: THREE.MeshStandardMaterial }> = [
+    { sid: 'rooftop', pos: new THREE.Vector3(-3.6, 0.02, -3.0), facing: 0.3, seed: 271, mat: mats.awningMagenta },
+    { sid: 'village', pos: new THREE.Vector3(5.0, 1.3, 1.6), facing: -0.2, seed: 272, mat: mats.awningOchre },
+    { sid: 'boardwalk', pos: new THREE.Vector3(-2.6, 2.0, -24.0), facing: 0.1, seed: 273, mat: mats.awningTeal },
+    { sid: 'courtyard', pos: new THREE.Vector3(-3.2, ground, -3.0), facing: -0.3, seed: 274, mat: mats.awningViolet },
+    { sid: 'gasstation', pos: new THREE.Vector3(-6.0, 0.02, 3.0), facing: 0.5, seed: 275, mat: mats.awningTeal },
+  ];
+  for (const f of flagScenes) {
+    if (f.sid !== id) continue;
+    push(createWavingFlag(mats, { pos: f.pos, facing: f.facing, seed: f.seed, mat: f.mat }), 'props');
+  }
+
+  // Stray dogs pacing short routes along open plazas and walks.
+  const dogScenes: Array<{ sid: SceneId; from: THREE.Vector3; to: THREE.Vector3; seed: number }> = [
+    { sid: 'street', from: new THREE.Vector3(-3.0, ground, -0.5), to: new THREE.Vector3(3.0, ground, 1.0), seed: 281 },
+    { sid: 'riverside', from: new THREE.Vector3(-3.5, ground, 0.0), to: new THREE.Vector3(3.5, ground, -3.0), seed: 282 },
+    { sid: 'market', from: new THREE.Vector3(-2.6, ground, -2.0), to: new THREE.Vector3(2.6, ground, -1.0), seed: 283 },
+    { sid: 'courtyard', from: new THREE.Vector3(-3.0, ground, -3.0), to: new THREE.Vector3(3.0, ground, -1.0), seed: 284 },
+    { sid: 'konbini', from: new THREE.Vector3(-1.8, ground, 1.0), to: new THREE.Vector3(1.8, ground, 2.6), seed: 285 },
+  ];
+  for (const d of dogScenes) {
+    if (d.sid !== id) continue;
+    push(createStrayDog(mats, { from: d.from, to: d.to, seed: d.seed }), 'ground');
+  }
+
+  // Pale seagulls drifting over open water scenes.
+  const seagullScenes: Array<{ sid: SceneId; base: THREE.Vector3; seed: number }> = [
+    { sid: 'canal', base: new THREE.Vector3(0, 5.0, -10), seed: 291 },
+    { sid: 'boardwalk', base: new THREE.Vector3(0, 5.5, -16), seed: 292 },
+    { sid: 'dock', base: new THREE.Vector3(0, 5.2, -10), seed: 293 },
+    { sid: 'riverside', base: new THREE.Vector3(0, 5.0, -12), seed: 294 },
+  ];
+  for (const g of seagullScenes) {
+    if (g.sid !== id) continue;
+    push(
+      createBirdFlyby(mats, { base: g.base, range: 16, arc: 0.9, period: 20, seed: g.seed, mat: mats.ceramicCream }),
+      'props',
+    );
   }
 
   return (dt: number, elapsed: number) => {
