@@ -1,7 +1,31 @@
 import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
-import { createScalePedestrian, animatePedestrianRig } from './geometryBuilders';
+import { createScalePedestrian, animatePedestrianRig, tagMesh } from './geometryBuilders';
 import type { SceneId, WorldSceneBundle } from './types';
+
+// Shared soft blob shadow plane for hovering actors. The shadow sits on the
+// floor plane inside a wrapper group, so it follows the actor's horizontal
+// motion without inheriting its vertical bob, yaw or breathing scale.
+const hoverShadowGeo = new THREE.PlaneGeometry(0.82, 0.82);
+hoverShadowGeo.rotateX(-Math.PI / 2);
+
+// Cloned (non-shared) shadow material so per-actor height fade does not mutate
+// the shared contactShadow library material; the clone is disposed with the world.
+function createHoverShadow(
+  mats: SceneMaterialLibrary,
+  baseY: number,
+  floorY: number,
+): THREE.Mesh {
+  const hoverH = Math.max(0.25, baseY - floorY);
+  const fade = THREE.MathUtils.clamp(1 - hoverH * 0.12, 0.4, 1);
+  const mat = mats.contactShadow.clone();
+  mat.opacity = mats.contactShadow.opacity * fade;
+  const shadow = tagMesh(new THREE.Mesh(hoverShadowGeo, mat), { isOverlay: true });
+  shadow.position.y = floorY - baseY;
+  shadow.renderOrder = 2;
+  shadow.scale.setScalar(fade);
+  return shadow;
+}
 
 /**
  * Lightweight themed micro-life acts for the non-basketball scenes:
@@ -173,11 +197,17 @@ export interface HoloPanelOptions {
   mat: THREE.MeshStandardMaterial;
   seed?: number;
   width?: number;
+  /** Floor plane Y the ground shadow rests on; defaults to the shared street floor. */
+  floorY?: number;
 }
 
-export function createHoverHoloPanel(opts: HoloPanelOptions): ActHandle {
+export function createHoverHoloPanel(mats: SceneMaterialLibrary, opts: HoloPanelOptions): ActHandle {
+  const floorY = opts.floorY ?? 0.05;
+  const wrapper = new THREE.Group();
+  wrapper.userData.isDynamic = true;
   const group = new THREE.Group();
   group.userData.isDynamic = true;
+  wrapper.add(group);
   const seed = opts.seed ?? 0;
   const w = opts.width ?? 0.9;
 
@@ -194,17 +224,21 @@ export function createHoverHoloPanel(opts: HoloPanelOptions): ActHandle {
   group.add(panel, inner);
 
   const base = opts.pos.clone();
+  wrapper.position.copy(base);
+  const shadow = createHoverShadow(mats, base.y, floorY);
+  wrapper.add(shadow);
+
   const update = (_dt: number, elapsed: number) => {
-    group.position.set(
-      base.x,
-      base.y + Math.sin(elapsed * 0.9 + seed) * 0.14,
-      base.z,
-    );
+    const bob = Math.sin(elapsed * 0.9 + seed) * 0.14;
+    group.position.set(0, bob, 0);
     group.rotation.y = Math.sin(elapsed * 0.4 + seed) * 0.28;
     group.scale.setScalar(1 + Math.sin(elapsed * 1.25 + seed) * 0.04);
+    // Shadow stays on the floor under the panel; shrink slightly as it bobs up.
+    const curH = Math.max(0.25, base.y + bob - floorY);
+    shadow.scale.setScalar(THREE.MathUtils.clamp(1 - curH * 0.12, 0.4, 1));
   };
 
-  return { group, update };
+  return { group: wrapper, update };
 }
 
 /** A small surveillance drone that hovers in a slow patrol orbit with spinning rotors. */
@@ -214,11 +248,17 @@ export interface HoverDroneOptions {
   orbitSpeed?: number;
   seed?: number;
   scale?: number;
+  /** Floor plane Y the ground shadow rests on; defaults to the shared street floor. */
+  floorY?: number;
 }
 
 export function createHoverDrone(mats: SceneMaterialLibrary, opts: HoverDroneOptions): ActHandle {
+  const floorY = opts.floorY ?? 0.05;
+  const wrapper = new THREE.Group();
+  wrapper.userData.isDynamic = true;
   const group = new THREE.Group();
   group.userData.isDynamic = true;
+  wrapper.add(group);
   const seed = opts.seed ?? 0;
   const radius = opts.radius ?? 1.1;
   const orbitSpeed = opts.orbitSpeed ?? 0.35;
@@ -250,18 +290,26 @@ export function createHoverDrone(mats: SceneMaterialLibrary, opts: HoverDroneOpt
   }
 
   const base = opts.pos.clone();
+  wrapper.position.copy(base);
+  const shadow = createHoverShadow(mats, base.y, floorY);
+  wrapper.add(shadow);
+
   const update = (_dt: number, elapsed: number) => {
     const ang = elapsed * orbitSpeed + seed;
-    group.position.set(
-      base.x + Math.cos(ang) * radius,
-      base.y + Math.sin(elapsed * 1.1 + seed) * 0.08,
-      base.z + Math.sin(ang) * radius,
-    );
+    const ox = Math.cos(ang) * radius;
+    const oz = Math.sin(ang) * radius;
+    const bob = Math.sin(elapsed * 1.1 + seed) * 0.08;
+    group.position.set(ox, bob, oz);
     group.rotation.y = -ang;
     for (const rotor of rotors) rotor.rotation.y = elapsed * 28 + seed;
+    // Ground shadow tracks the orbit's horizontal offset at floor level.
+    shadow.position.x = ox;
+    shadow.position.z = oz;
+    const curH = Math.max(0.25, base.y + bob - floorY);
+    shadow.scale.setScalar(THREE.MathUtils.clamp(1 - curH * 0.12, 0.4, 1));
   };
 
-  return { group, update };
+  return { group: wrapper, update };
 }
 
 /** A tethered cluster of faceted balloons swaying gently above an anchor point. */
@@ -1136,7 +1184,7 @@ export function attachMiniLife(
   ];
   for (const h of holoScenes) {
     if (h.sid !== id) continue;
-    push(createHoverHoloPanel({ pos: h.pos, mat: h.mat, seed: h.seed }), 'props');
+    push(createHoverHoloPanel(mats, { pos: h.pos, mat: h.mat, seed: h.seed }), 'props');
   }
 
   const droneScenes: Array<{
