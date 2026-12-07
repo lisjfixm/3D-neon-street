@@ -14,6 +14,7 @@ import {
   CachedTaggedMeshEntry,
   CameraPose,
   CameraPresetId,
+  DEFAULT_LAYER_VISIBILITY,
   DEFAULT_LIGHTING_SETTINGS,
   LayerVisibility,
   LightingSettings,
@@ -112,6 +113,7 @@ export interface CreateStreetSceneOptions {
   onContextLost?: () => void;
   onContextRestored?: () => void;
   onWebGLError?: () => void;
+  onSceneLoadError?: (sceneId: SceneId) => void;
 }
 
 export function createStreetScene(options: CreateStreetSceneOptions): SceneController | null {
@@ -123,6 +125,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     onContextLost,
     onContextRestored,
     onWebGLError,
+    onSceneLoadError,
   } = options;
 
   const isSoftwareGl = detectSoftwareWebGL();
@@ -132,6 +135,8 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
       powerPreference: 'high-performance',
+      // Keep the drawing buffer so screenshot export (toDataURL) does not read a cleared buffer.
+      preserveDrawingBuffer: true,
     });
   } catch {
     onWebGLError?.();
@@ -184,6 +189,13 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
   // Shared PBR material library (Version 2 PBR textures synthesized lazily on demand)
   const mats = createMaterialLibrary(renderer);
+
+  // Materials owned by the shared library (including the lazy horror suite) must not be
+  // disposed when a single world is evicted; only per-world owned materials are released.
+  const sharedWorldMaterials = (): THREE.Material[] => {
+    const horror = mats.peekHorrorSuite();
+    return horror ? mats.allMaterials.concat(horror.allMaterials) : mats.allMaterials;
+  };
 
   // LRU-bounded world cache + resolved builder module cache
   const builderCache: Partial<Record<SceneId, WorldBuilderFn>> = {};
@@ -318,7 +330,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
           disposeCustomHandle(oldestId, evicted);
         }
         scene.remove(evicted.rootGroup);
-        disposeWorldResources(evicted);
+        disposeWorldResources(evicted, sharedWorldMaterials());
         delete worlds[oldestId];
       }
     }
@@ -480,11 +492,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   let targetFov = initialHero.fov;
   let currentViewMode: ViewMode = 'lit';
   let currentLayers: LayerVisibility = {
-    ground: true,
-    focal: true,
-    surround: true,
-    props: true,
-    scaleGrid: false,
+    ...DEFAULT_LAYER_VISIBILITY,
   };
 
   const clayFog = new THREE.FogExp2(0x1d2338, 0.0082);
@@ -678,10 +686,15 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     e.preventDefault();
     cancelAnimationFrame(frameId);
     clearTimeout(frameId);
+    // Unblock the render loop: a context loss that interrupts an in-flight frame
+    // would otherwise leave renderBusy stuck true and deadlock the next render.
+    renderBusy = false;
+    renderDirty = true;
     onContextLost?.();
   };
   const handleContextRestored = () => {
     onContextRestored?.();
+    renderBusy = false;
     requestRender();
   };
   renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
@@ -998,8 +1011,12 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
         const world = worlds[sceneId] ?? constructWorld(sceneId, builder);
         activateLoadedWorld(sceneId, world, initialPose, isFirstBoot);
       })
-      .catch(() => {
-        // Ignore transient chunk load cancellation
+      .catch((err) => {
+        // A stale token means the load was superseded by a newer scene switch: ignore it.
+        if (disposed || token !== sceneLoadToken) return;
+        // Otherwise this is a real chunk network/parse failure: surface it so the UI can retry.
+        console.error(`[scene] failed to load ${sceneId}`, err);
+        onSceneLoadError?.(sceneId);
       });
   }
 
@@ -1180,7 +1197,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     for (const w of Object.values(worlds)) {
       if (w) {
         scene.remove(w.rootGroup);
-        disposeWorldResources(w);
+        disposeWorldResources(w, sharedWorldMaterials());
       }
     }
     mats.disposeHorrorSuite();
@@ -1195,6 +1212,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     neonCityEnvRT?.dispose();
     gtaoPass?.dispose();
     cinematicPass?.dispose();
+    bloomPass?.dispose();
     composer?.dispose();
     renderer.dispose();
     container.innerHTML = '';

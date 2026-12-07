@@ -12,6 +12,26 @@
     background-color: #0c1026;
     font-family: 'Noto Sans TC', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
+
+  /* Let OrbitControls own pointer gestures on the WebGL canvas without triggering page scroll. */
+  canvas {
+    touch-action: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid #5b7cfa;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .font-mono-nums {

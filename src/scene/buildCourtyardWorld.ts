@@ -407,11 +407,11 @@ export function buildCourtyardWorld(
     propsGroup.add(lamp);
   }
 
-  // Orange basketball resting/gently bouncing on the court
+  // Orange spare basketball resting on the court sideline (the live match ball is driven by the basketball act)
   const ball = tagMesh(new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), mats.lifebuoyOrange));
   ball.userData.isDynamic = true;
   ball.castShadow = true;
-  ball.position.set(4.6, 0.24, -2.4);
+  ball.position.set(8.7, 0.18, 2.7);
   propsGroup.add(ball);
 
   // Two night campus figures (1.24m = 1/3 story) strolling calmly along the walkway

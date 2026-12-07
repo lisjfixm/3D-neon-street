@@ -40,6 +40,14 @@ export interface LayerVisibility {
   scaleGrid: boolean;
 }
 
+export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
+  ground: true,
+  focal: true,
+  surround: true,
+  props: true,
+  scaleGrid: false,
+};
+
 export interface LightingSettings {
   ambientIntensity: number;
   keyLightIntensity: number;

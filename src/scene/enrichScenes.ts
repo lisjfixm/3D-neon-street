@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
 import { applyUniversalMicroDetails } from './microDetails';
+import { attachMiniLife } from './miniLifeActs';
+import { createBasketballMatch } from './basketballAct';
 import { isHorrorInteriorSceneId } from './horrorSpecs';
 import { SceneId, WorldSceneBundle } from './types';
 import { addContactShadow, createChamferedBoxGeometry, tagMesh } from './geometryBuilders';
@@ -40,6 +42,24 @@ export function enrichSceneWorld(
   if (isHorrorInteriorSceneId(id)) {
     return () => {};
   }
+
+  // Themed micro-life acts (pacing figures, bobbing boats, swaying lantern strings, birds, drones, …)
+  const miniLifeUpdate = attachMiniLife(id, world, mats);
+
+  // Animated basketball match on the courtyard court (players, dribble, jump shot, make/miss resolve).
+  const basketballHandles: Array<{ update: (dt: number, elapsed: number) => void }> = [];
+  if (id === 'courtyard') {
+    const courtGroundY = 0.06;
+    const basketball = createBasketballMatch(mats, {
+      hoop: new THREE.Vector3(5.4, 3.0, 2.42),
+      groundY: courtGroundY,
+      homeA: new THREE.Vector3(5.4, courtGroundY, -6.2),
+      homeB: new THREE.Vector3(5.4, courtGroundY, -2.6),
+    });
+    world.propsGroup.add(basketball.group);
+    basketballHandles.push(basketball);
+  }
+
   const motes: MoteFieldHandle[] = [];
   const beacons: BeaconEntry[] = [];
   const swayObjects: Array<{ obj: THREE.Object3D; amp: number; speed: number; phase: number }> = [];
@@ -793,6 +813,14 @@ export function enrichSceneWorld(
 
   // Unified zero-GC extra micro-life update callback
   return (dt: number, elapsed: number) => {
+    // 0. Themed micro-life acts (pacing figures, bobbing boats, swaying lantern strings, …)
+    miniLifeUpdate(dt, elapsed);
+
+    // 0b. Live basketball match on the courtyard court
+    for (let i = 0; i < basketballHandles.length; i++) {
+      basketballHandles[i].update(dt, elapsed);
+    }
+
     // 1. Slow natural sky cloud drift across all outdoor scenes (cached array, zero instanceof)
     for (let i = 0; i < cloudMeshes.length; i++) {
       const cloud = cloudMeshes[i];

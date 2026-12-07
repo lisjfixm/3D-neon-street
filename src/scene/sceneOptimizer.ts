@@ -309,20 +309,33 @@ export function optimizeStaticWorld(
 }
 
 /**
- * Releases all GPU geometries and per-world Points materials owned by a single WorldSceneBundle
- * (used by LRU eviction and full renderer teardown; shared library materials remain intact).
+ * Releases all GPU geometries and per-world materials owned by a single WorldSceneBundle
+ * (used by LRU eviction and full renderer teardown). Materials listed in `sharedMaterials`
+ * belong to the shared library and are intentionally left intact.
  */
-export function disposeWorldResources(world: WorldSceneBundle): void {
+export function disposeWorldResources(
+  world: WorldSceneBundle,
+  sharedMaterials?: readonly THREE.Material[],
+): void {
   const disposedGeos = new Set<THREE.BufferGeometry>();
+  const disposedMats = new Set<THREE.Material>();
+  const shared = new Set<THREE.Material>(sharedMaterials ?? []);
+  const disposeMaterial = (material: THREE.Material | THREE.Material[]): void => {
+    const list = Array.isArray(material) ? material : [material];
+    for (const mat of list) {
+      if (mat && !shared.has(mat) && !disposedMats.has(mat)) {
+        disposedMats.add(mat);
+        mat.dispose();
+      }
+    }
+  };
   world.rootGroup.traverse((obj) => {
     if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Points) {
       if (obj.geometry && !disposedGeos.has(obj.geometry)) {
         disposedGeos.add(obj.geometry);
         obj.geometry.dispose();
       }
-      if (obj instanceof THREE.Points && obj.material instanceof THREE.Material) {
-        obj.material.dispose();
-      }
+      disposeMaterial(obj.material as THREE.Material | THREE.Material[]);
     }
   });
   world.cachedAllLights = undefined;

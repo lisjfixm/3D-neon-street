@@ -75,6 +75,7 @@ export interface HorrorMaterialSuite {
   beamWarm: THREE.ShaderMaterial;
   beamGreenish: THREE.ShaderMaterial;
 
+  allMaterials: THREE.Material[];
   dispose: () => void;
 }
 
@@ -1147,6 +1148,7 @@ export function createHorrorMaterialSuite(uShaderTime: { value: number }): Horro
     beamCold,
     beamWarm,
     beamGreenish,
+    allMaterials: materials,
     dispose: () => {
       for (const m of materials) m.dispose();
       for (const t of textures) t.dispose();

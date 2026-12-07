@@ -151,6 +151,7 @@ export interface SceneMaterialLibrary {
 
   // Lazy shared PBR & shader suite for survival-horror interior rooms (Z30-Z43)
   getHorrorSuite: () => HorrorMaterialSuite;
+  peekHorrorSuite: () => HorrorMaterialSuite | null;
   disposeHorrorSuite: () => void;
 
   textures: THREE.Texture[];
@@ -3158,6 +3159,7 @@ export function createMaterialLibrary(
       }
       return horrorSuite;
     },
+    peekHorrorSuite: () => horrorSuite,
     disposeHorrorSuite: () => {
       if (horrorSuite) {
         horrorSuite.dispose();

@@ -17,6 +17,7 @@ import {
 import {
   CameraPresetId,
   DEFAULT_LIGHTING_SETTINGS,
+  DEFAULT_LAYER_VISIBILITY,
   LayerVisibility,
   LightingSettings,
   RenderQuality,
@@ -41,12 +42,10 @@ export default function App() {
   const [animationPlaying, setAnimationPlaying] = useState(true);
   const [webglError, setWebglError] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+  const [sceneLoadError, setSceneLoadError] = useState(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [layers, setLayers] = useState<LayerVisibility>({
-    ground: true,
-    focal: true,
-    surround: true,
-    props: true,
-    scaleGrid: false,
+    ...DEFAULT_LAYER_VISIBILITY,
   });
   const [lightingSettings, setLightingSettings] = useState<LightingSettings>({
     ...DEFAULT_LIGHTING_SETTINGS,
@@ -66,10 +65,14 @@ export default function App() {
       container: mount,
       initialSceneId: 'z30',
       initialCustomizations: initialCustomizationsRef.current,
-      onCameraInteract: () => setActiveBookmarkId(null),
+      onCameraInteract: () => {
+        setActiveBookmarkId(null);
+        setActivePreset(null);
+      },
       onContextLost: () => setContextLost(true),
       onContextRestored: () => setContextLost(false),
       onWebGLError: () => setWebglError(true),
+      onSceneLoadError: () => setSceneLoadError(true),
     });
 
     if (!controller) {
@@ -88,6 +91,7 @@ export default function App() {
     setActiveScene(sceneId);
     setActivePreset('hero');
     setActiveBookmarkId(null);
+    setSceneLoadError(false);
     controllerRef.current?.setActiveScene(sceneId);
   }, []);
 
@@ -251,20 +255,40 @@ export default function App() {
 
   const handleExportImage = useCallback(() => {
     const dataUrl = controllerRef.current?.captureScreenshot();
-    if (!dataUrl) return;
+    if (!dataUrl || dataUrl.length < 1000) {
+      setExportMessage('擷取失敗，請再試一次');
+      window.setTimeout(() => setExportMessage(null), 2600);
+      return;
+    }
     const versionTag = renderQuality === 'high' ? 'v2-high' : 'v1-low';
+    const slug = [activeScene, versionTag, viewMode, activePreset ?? 'custom']
+      .map((part) => part.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))
+      .join('-');
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `scene-${activeScene}-${versionTag}-${viewMode}-${activePreset ?? 'custom'}.png`;
+    link.download = `scene-${slug}.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setExportMessage('參考圖已匯出');
+    window.setTimeout(() => setExportMessage(null), 2600);
   }, [activePreset, activeScene, renderQuality, viewMode]);
+
+  const handleRetrySceneLoad = useCallback(() => {
+    setSceneLoadError(false);
+    controllerRef.current?.setActiveScene(activeScene);
+  }, [activeScene]);
 
   // Keyboard shortcuts: Space toggles animation, Q toggles Low/High quality, H hides/shows HUD, R resets view, 1-4 switch camera presets
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.closest('button, a, [role="button"], [role="tab"], [role="radio"], [contenteditable="true"]')
+      ) {
         return;
       }
       if (e.code === 'Space') {
@@ -319,6 +343,36 @@ export default function App() {
                 : '系統正在嘗試恢復 3D 場景渲染，若持續無畫面請重新整理頁面。'}
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Scene chunk failed to load: offer an explicit retry instead of a blank view */}
+      {sceneLoadError && !webglError && (
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#0c1026]/85 p-6">
+          <div className="max-w-md rounded-xl border border-[#8a9ee0]/25 bg-[#121733] p-6 text-center">
+            <h2 className="text-base font-semibold text-[#f0f3fc]">場景載入失敗</h2>
+            <p className="mt-2 text-sm text-[#9eaad0]">
+              場景資料未能從網路載入，可能是暫時的網路問題。請確認連線後重試。
+            </p>
+            <button
+              type="button"
+              onClick={handleRetrySceneLoad}
+              className="mt-4 rounded-lg bg-[#5b7cfa] px-4 py-2 text-sm font-medium text-white hover:bg-[#4a68e0]"
+            >
+              重試載入
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Transient export status toast */}
+      {exportMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-[#8a9ee0]/25 bg-[#121733]/95 px-4 py-2 text-sm text-[#f0f3fc] shadow-lg"
+        >
+          {exportMessage}
         </div>
       )}
 
