@@ -90,6 +90,16 @@ const _captureEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _bgColor = new THREE.Color(0x0c1026);
 const _nightFog = new THREE.FogExp2(0x0c1026, 0.01);
 
+// Reject malformed / non-finite pose vectors so a corrupt saved view cannot
+// push NaN into the camera or controls.
+function isValidPoseVec3(value: unknown): value is [number, number, number] {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((n) => typeof n === 'number' && Number.isFinite(n))
+  );
+}
+
 function detectSoftwareWebGL(): boolean {
   try {
     const probeCanvas = document.createElement('canvas');
@@ -1044,17 +1054,18 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
       .then((builder) => {
         if (disposed) return;
         builderCache[sceneId] = builder;
+        loadingSceneIds.delete(sceneId);
         if (token !== sceneLoadToken) return;
         const world = worlds[sceneId] ?? constructWorld(sceneId, builder);
         const pending = pendingPoseByScene.get(sceneId);
         pendingPoseByScene.delete(sceneId);
-        loadingSceneIds.delete(sceneId);
         activateLoadedWorld(sceneId, world, pending, isFirstBoot);
       })
       .catch((err) => {
+        loadingSceneIds.delete(sceneId);
         // A stale token means the load was superseded by a newer scene switch: ignore it.
         if (disposed || token !== sceneLoadToken) return;
-        loadingSceneIds.delete(sceneId);
+        pendingPoseByScene.delete(sceneId);
         // Otherwise this is a real chunk network/parse failure: surface it so the UI can retry.
         console.error(`[scene] failed to load ${sceneId}`, err);
         onSceneLoadError?.(sceneId);
@@ -1138,6 +1149,8 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   }
 
   function setCameraPose(pose: CameraPose, instant = false) {
+    if (!isValidPoseVec3(pose.position) || !isValidPoseVec3(pose.target)) return;
+    if (typeof pose.fov !== 'number' || !Number.isFinite(pose.fov)) return;
     _targetPos.set(...pose.position);
     _targetLook.set(...pose.target);
     targetFov = THREE.MathUtils.clamp(pose.fov, 20, 100);
@@ -1185,16 +1198,20 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
   function setActiveScene(sceneId: SceneId, initialPose?: CameraPose) {
     if (sceneId === activeSceneId) {
-      // Same scene: apply the pose immediately if resident, otherwise store it for
-      // the in-flight async load so it is not dropped by the resident-only guard.
-      if (initialPose) {
-        if (worlds[sceneId]) {
-          setCameraPose(initialPose, false);
-        } else {
-          pendingPoseByScene.set(sceneId, initialPose);
-        }
+      if (worlds[sceneId]) {
+        // Resident: apply the requested pose immediately.
+        if (initialPose) setCameraPose(initialPose, false);
+        return;
       }
-      return;
+      if (loadingSceneIds.has(sceneId)) {
+        // Still loading: stash the pose for the in-flight chunk instead of
+        // restarting the load.
+        if (initialPose) pendingPoseByScene.set(sceneId, initialPose);
+        return;
+      }
+      // Active but not resident: the earlier chunk load failed (or was evicted
+      // unexpectedly). Fall through to reload so the retry button actually
+      // re-fetches the scene instead of being swallowed by the same-scene guard.
     }
     loadAndActivateWorld(sceneId, initialPose, false);
   }

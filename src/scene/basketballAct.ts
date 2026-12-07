@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
-import { createScalePedestrian } from './geometryBuilders';
+import { createScalePedestrian, tagMesh } from './geometryBuilders';
 import type { PedestrianRig } from './geometryBuilders';
+
+// Shared soft blob shadow plane for grounded players. It is a child of the
+// player group, so it tracks movement and rotation on the flat court without
+// any separate per-frame follow update; the shared contactShadow material is a
+// shared-library material and is not disposed with the world.
+const playerShadowGeo = new THREE.PlaneGeometry(0.74, 0.74);
+playerShadowGeo.rotateX(-Math.PI / 2);
 
 /**
  * Animated low-poly basketball act with a rotating match schedule.
@@ -124,6 +131,15 @@ function createPlayer(
   const short = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), jersey);
   short.position.set(0, 0.4, 0);
   group.add(short);
+
+  // Grounded blob shadow that follows the player group; hidden together with
+  // the rig when the player leaves the court.
+  const shadow = tagMesh(new THREE.Mesh(playerShadowGeo, mats.contactShadow), {
+    isOverlay: true,
+  });
+  shadow.position.y = 0.02;
+  shadow.renderOrder = 2;
+  group.add(shadow);
 
   const player: Player = {
     id,
