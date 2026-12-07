@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
 import { createScalePedestrian, animatePedestrianRig, tagMesh } from './geometryBuilders';
 import type { SceneId, WorldSceneBundle } from './types';
+import { computeHoverShadowFade, HOVER_SHADOW_MIN_HEIGHT } from './hoverShadow';
 
 // Shared soft blob shadow plane for hovering actors. The shadow sits on the
 // floor plane inside a wrapper group, so it follows the actor's horizontal
@@ -16,8 +17,8 @@ function createHoverShadow(
   baseY: number,
   floorY: number,
 ): THREE.Mesh {
-  const hoverH = Math.max(0.25, baseY - floorY);
-  const fade = THREE.MathUtils.clamp(1 - hoverH * 0.12, 0.4, 1);
+  const hoverH = Math.max(HOVER_SHADOW_MIN_HEIGHT, baseY - floorY);
+  const fade = computeHoverShadowFade(hoverH);
   const mat = mats.contactShadow.clone();
   mat.opacity = mats.contactShadow.opacity * fade;
   const shadow = tagMesh(new THREE.Mesh(hoverShadowGeo, mat), { isOverlay: true });
@@ -234,8 +235,7 @@ export function createHoverHoloPanel(mats: SceneMaterialLibrary, opts: HoloPanel
     group.rotation.y = Math.sin(elapsed * 0.4 + seed) * 0.28;
     group.scale.setScalar(1 + Math.sin(elapsed * 1.25 + seed) * 0.04);
     // Shadow stays on the floor under the panel; shrink slightly as it bobs up.
-    const curH = Math.max(0.25, base.y + bob - floorY);
-    shadow.scale.setScalar(THREE.MathUtils.clamp(1 - curH * 0.12, 0.4, 1));
+    shadow.scale.setScalar(computeHoverShadowFade(base.y + bob - floorY));
   };
 
   return { group: wrapper, update };
@@ -305,8 +305,7 @@ export function createHoverDrone(mats: SceneMaterialLibrary, opts: HoverDroneOpt
     // Ground shadow tracks the orbit's horizontal offset at floor level.
     shadow.position.x = ox;
     shadow.position.z = oz;
-    const curH = Math.max(0.25, base.y + bob - floorY);
-    shadow.scale.setScalar(THREE.MathUtils.clamp(1 - curH * 0.12, 0.4, 1));
+    shadow.scale.setScalar(computeHoverShadowFade(base.y + bob - floorY));
   };
 
   return { group: wrapper, update };
@@ -1191,19 +1190,20 @@ export function attachMiniLife(
     sid: SceneId;
     pos: THREE.Vector3;
     seed: number;
+    floorY?: number;
   }> = [
     { sid: 'street', pos: new THREE.Vector3(0, 2.4, -2.0), seed: 61 },
     { sid: 'skybar', pos: new THREE.Vector3(0, 2.6, -2.0), seed: 62 },
     { sid: 'terminal', pos: new THREE.Vector3(2.2, 2.6, -2.0), seed: 63 },
     { sid: 'overpass', pos: new THREE.Vector3(0, 3.0, -2.0), seed: 64 },
-    { sid: 'garage', pos: new THREE.Vector3(-1.5, 2.4, -2.0), seed: 65 },
+    { sid: 'garage', pos: new THREE.Vector3(-1.5, 2.4, -2.0), seed: 65, floorY: 0.0 },
     { sid: 'gasstation', pos: new THREE.Vector3(0, 2.6, -1.0), seed: 66 },
     { sid: 'konbini', pos: new THREE.Vector3(2.2, 2.9, -1.6), seed: 67 },
     { sid: 'market', pos: new THREE.Vector3(-2.2, 2.4, -1.6), seed: 68 },
   ];
   for (const d of droneScenes) {
     if (d.sid !== id) continue;
-    push(createHoverDrone(mats, { pos: d.pos, seed: d.seed }), 'props');
+    push(createHoverDrone(mats, { pos: d.pos, seed: d.seed, floorY: d.floorY }), 'props');
   }
 
   const balloonScenes: Array<{

@@ -65,6 +65,7 @@ src/
     geometryBuilders.ts    # 低多邊形幾何與行人／車輛骨架
     enrichScenes.ts        # 場景微細節、大氣與迷你生命動畫接線
     miniLifeActs.ts        # 行人／船／鳥／無人機／煙火等微動畫
+    hoverShadow.ts         # 懸浮演員地面陰影的高度→透明度縮放純函式
     basketballAct.ts       # 庭院籃球對決動畫
     build*World.ts         # 各世界建模器（動態載入、程式碼分割）
     *.test.ts              # 單元測試

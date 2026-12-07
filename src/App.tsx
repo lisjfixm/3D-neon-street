@@ -60,6 +60,7 @@ export default function App() {
   const lightingRef = useRef<LightingSettings>(lightingSettings);
   const animationPlayingRef = useRef(animationPlaying);
   const renderQualityRef = useRef(renderQuality);
+  const exportTimerRef = useRef<number | null>(null);
 
   // Mount Three.js once in an isolated ref container so React HUD state never resets WebGL
   useEffect(() => {
@@ -89,6 +90,10 @@ export default function App() {
     return () => {
       controller.dispose();
       controllerRef.current = null;
+      if (exportTimerRef.current !== null) {
+        window.clearTimeout(exportTimerRef.current);
+        exportTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -253,11 +258,31 @@ export default function App() {
     controllerRef.current?.setAnimationPlaying(next);
   }, []);
 
+  // Track the transient export-message timer so it is cancelled on unmount and
+  // superseded by a later export, avoiding a stale callback touching state.
+  const clearExportTimer = useCallback(() => {
+    if (exportTimerRef.current !== null) {
+      window.clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = null;
+    }
+  }, []);
+
+  const flashExportMessage = useCallback(
+    (message: string) => {
+      setExportMessage(message);
+      clearExportTimer();
+      exportTimerRef.current = window.setTimeout(() => {
+        exportTimerRef.current = null;
+        setExportMessage(null);
+      }, 2600);
+    },
+    [clearExportTimer],
+  );
+
   const handleExportImage = useCallback(() => {
     const dataUrl = controllerRef.current?.captureScreenshot();
     if (!dataUrl || dataUrl.length < 1000) {
-      setExportMessage('擷取失敗，請再試一次');
-      window.setTimeout(() => setExportMessage(null), 2600);
+      flashExportMessage('擷取失敗，請再試一次');
       return;
     }
     const versionTag = renderQuality === 'high' ? 'v2-high' : 'v1-low';
@@ -270,9 +295,8 @@ export default function App() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setExportMessage('參考圖已匯出');
-    window.setTimeout(() => setExportMessage(null), 2600);
-  }, [activePreset, activeScene, renderQuality, viewMode]);
+    flashExportMessage('參考圖已匯出');
+  }, [activePreset, activeScene, renderQuality, viewMode, flashExportMessage]);
 
   const handleRetrySceneLoad = useCallback(() => {
     setSceneLoadError(false);
