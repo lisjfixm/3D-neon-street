@@ -161,6 +161,26 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
   onResetCamera,
   onExportImage,
 }) => {
+  // Arrow-key navigation for radio/tab groups: move focus between siblings and activate.
+  const handleGroupArrowNav = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+    const buttons = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"], button[role="tab"]'),
+    );
+    if (buttons.length === 0) return;
+    e.preventDefault();
+    const activeEl = document.activeElement as HTMLButtonElement | null;
+    let current = buttons.indexOf(activeEl ?? buttons[0]);
+    if (current < 0) current = 0;
+    let next = current;
+    if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = buttons.length - 1;
+    else if (e.key === 'ArrowRight') next = (current + 1) % buttons.length;
+    else next = (current - 1 + buttons.length) % buttons.length;
+    buttons[next].focus();
+    buttons[next].click();
+  };
+
   const [activeDrawer, setActiveDrawer] = useState<
     'none' | 'layers' | 'lighting' | 'bookmarks' | 'customizer'
   >('none');
@@ -300,6 +320,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
             className="flex items-center gap-1 rounded-md bg-[#090c1b] p-0.5"
             role="radiogroup"
             aria-label="切換渲染精細度版本"
+            onKeyDown={handleGroupArrowNav}
           >
             <button
               type="button"
@@ -445,6 +466,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
               }}
               role="tablist"
               aria-label="切換場景系列"
+              onKeyDown={handleGroupArrowNav}
             >
               <button
                 type="button"
@@ -492,6 +514,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
               }}
               role="tablist"
               aria-label="切換 3D 場景"
+              onKeyDown={handleGroupArrowNav}
             >
               {(sceneSeriesTab === 'horror' ? HORROR_SCENE_IDS : SCENE_LIST).map((sid) => {
                 const cfg = SCENE_CONFIGS[sid];
@@ -657,6 +680,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                   <div
                     role="tablist"
                     aria-label="選擇定製專屬場景"
+                    onKeyDown={handleGroupArrowNav}
                     className="flex items-center gap-1 rounded-md bg-[#090c1b] p-0.5"
                   >
                     {CUSTOMIZABLE_SCENE_IDS.map((cid) => {

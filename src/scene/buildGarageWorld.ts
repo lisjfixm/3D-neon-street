@@ -464,7 +464,7 @@ export function buildGarageWorld(
   ];
 
   for (const spec of parkedCars) {
-    const car = createLowPolyCar(mats, spec.body);
+    const car = createLowPolyCar(mats, spec.body, false);
     car.position.set(spec.x, 0, spec.z);
     car.rotation.y = spec.rotY;
     propsGroup.add(car);

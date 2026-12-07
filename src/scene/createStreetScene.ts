@@ -174,7 +174,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
   // Mandatory Studio PBR environment reflection via RoomEnvironment (V1) + lazy HDR Neon-City PMREM (V2)
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  const envRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+  let envRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.24;
   pmremGenerator.dispose();
@@ -210,6 +210,11 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     : cloneDefaultCustomizations();
   const worldLruOrder: SceneId[] = [];
   let sceneLoadToken = 0;
+  // Latest requested camera pose per scene while its chunk is still loading, so a
+  // second bookmarked switch to the same in-flight scene updates the pose instead of
+  // restarting the load or dropping the requested pose.
+  const pendingPoseByScene = new Map<SceneId, CameraPose>();
+  const loadingSceneIds = new Set<SceneId>();
 
   let currentLighting: LightingSettings = { ...DEFAULT_LIGHTING_SETTINGS };
   let currentQuality: RenderQuality = 'low';
@@ -475,7 +480,8 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   // ON-DEMAND COALESCED RENDER LOOP + ADAPTIVE RESOLUTION SCALING (DRS)
   // =========================================================================
   let disposed = false;
-  let frameId = 0;
+  let rafId = 0;
+  let timeoutId = 0;
   let renderBusy = false;
   let renderDirty = false;
   let lastTime = performance.now();
@@ -520,7 +526,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     if (disposed) return;
     const gl = renderer.getContext() as WebGL2RenderingContext;
     if (!gl || typeof gl.fenceSync !== 'function') {
-      frameId = window.setTimeout(cb, 80);
+      timeoutId = window.setTimeout(cb, 80);
       return;
     }
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -532,13 +538,13 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
       }
       const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
       if (state === gl.UNSIGNALED) {
-        frameId = window.setTimeout(poll, 5);
+        timeoutId = window.setTimeout(poll, 5);
       } else {
         if (sync) gl.deleteSync(sync);
-        frameId = window.setTimeout(cb, renderDirty ? 16 : 80);
+        timeoutId = window.setTimeout(cb, renderDirty ? 16 : 80);
       }
     };
-    frameId = window.setTimeout(poll, 5);
+    timeoutId = window.setTimeout(poll, 5);
   }
 
   function renderFrame() {
@@ -566,7 +572,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
       return;
     }
     renderBusy = true;
-    frameId = requestAnimationFrame(() => {
+    rafId = requestAnimationFrame(() => {
       if (disposed) return;
       renderDirty = false;
       const now = performance.now();
@@ -684,17 +690,41 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
   const handleContextLost = (e: Event) => {
     e.preventDefault();
-    cancelAnimationFrame(frameId);
-    clearTimeout(frameId);
+    cancelAnimationFrame(rafId);
+    clearTimeout(timeoutId);
     // Unblock the render loop: a context loss that interrupts an in-flight frame
     // would otherwise leave renderBusy stuck true and deadlock the next render.
     renderBusy = false;
     renderDirty = true;
     onContextLost?.();
   };
+  // After a WebGL context loss, GPU-side render targets and PMREM textures are not
+  // automatically rebuilt. Regenerate the environment, clear the cached neon-city RT so
+  // it rebuilds on next use, force composer target reallocation, and recompile the scene.
+  const rebuildAfterContextRestore = () => {
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      envRT.dispose();
+      envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      pmrem.dispose();
+      scene.environment = envRT.texture;
+    } catch {
+      // Keep the previous environment fallback if regeneration fails.
+    }
+    if (neonCityEnvRT) {
+      neonCityEnvRT.dispose();
+      neonCityEnvRT = null;
+    }
+    if (composer) {
+      composer.setSize(viewportWidth, viewportHeight);
+    }
+    renderer.compile(scene, camera);
+  };
+
   const handleContextRestored = () => {
     onContextRestored?.();
     renderBusy = false;
+    rebuildAfterContextRestore();
     requestRender();
   };
   renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
@@ -986,11 +1016,15 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   function loadAndActivateWorld(sceneId: SceneId, initialPose?: CameraPose, isFirstBoot = false) {
     const token = ++sceneLoadToken;
     activeSceneId = sceneId;
+    if (initialPose) pendingPoseByScene.set(sceneId, initialPose);
+    const pose = pendingPoseByScene.get(sceneId);
 
     // Fast synchronous path if world is already resident in LRU cache
     const cachedWorld = worlds[sceneId];
     if (cachedWorld) {
-      activateLoadedWorld(sceneId, cachedWorld, initialPose, isFirstBoot);
+      pendingPoseByScene.delete(sceneId);
+      loadingSceneIds.delete(sceneId);
+      activateLoadedWorld(sceneId, cachedWorld, pose, isFirstBoot);
       return;
     }
 
@@ -998,22 +1032,29 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     const cachedBuilder = builderCache[sceneId];
     if (cachedBuilder) {
       const built = constructWorld(sceneId, cachedBuilder);
-      activateLoadedWorld(sceneId, built, initialPose, isFirstBoot);
+      pendingPoseByScene.delete(sceneId);
+      loadingSceneIds.delete(sceneId);
+      activateLoadedWorld(sceneId, built, pose, isFirstBoot);
       return;
     }
 
     // Async code-split chunk load (race-safe via sceneLoadToken)
+    loadingSceneIds.add(sceneId);
     WORLD_LOADERS[sceneId]()
       .then((builder) => {
         if (disposed) return;
         builderCache[sceneId] = builder;
         if (token !== sceneLoadToken) return;
         const world = worlds[sceneId] ?? constructWorld(sceneId, builder);
-        activateLoadedWorld(sceneId, world, initialPose, isFirstBoot);
+        const pending = pendingPoseByScene.get(sceneId);
+        pendingPoseByScene.delete(sceneId);
+        loadingSceneIds.delete(sceneId);
+        activateLoadedWorld(sceneId, world, pending, isFirstBoot);
       })
       .catch((err) => {
         // A stale token means the load was superseded by a newer scene switch: ignore it.
         if (disposed || token !== sceneLoadToken) return;
+        loadingSceneIds.delete(sceneId);
         // Otherwise this is a real chunk network/parse failure: surface it so the UI can retry.
         console.error(`[scene] failed to load ${sceneId}`, err);
         onSceneLoadError?.(sceneId);
@@ -1143,9 +1184,15 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   }
 
   function setActiveScene(sceneId: SceneId, initialPose?: CameraPose) {
-    if (sceneId === activeSceneId && worlds[sceneId]) {
+    if (sceneId === activeSceneId) {
+      // Same scene: apply the pose immediately if resident, otherwise store it for
+      // the in-flight async load so it is not dropped by the resident-only guard.
       if (initialPose) {
-        setCameraPose(initialPose, false);
+        if (worlds[sceneId]) {
+          setCameraPose(initialPose, false);
+        } else {
+          pendingPoseByScene.set(sceneId, initialPose);
+        }
       }
       return;
     }
@@ -1176,8 +1223,8 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
   function dispose() {
     disposed = true;
-    cancelAnimationFrame(frameId);
-    clearTimeout(frameId);
+    cancelAnimationFrame(rafId);
+    clearTimeout(timeoutId);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     resizeObserver.disconnect();
     controls.removeEventListener('start', onControlStart);

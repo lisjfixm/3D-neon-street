@@ -55,6 +55,11 @@ export default function App() {
   );
   const sceneCustomizationsRef = useRef<SceneCustomizationsMap>(sceneCustomizations);
   const initialCustomizationsRef = useRef<SceneCustomizationsMap>(sceneCustomizations);
+  const savedViewsRef = useRef<SavedCameraView[]>(savedViews);
+  const layersRef = useRef<LayerVisibility>(layers);
+  const lightingRef = useRef<LightingSettings>(lightingSettings);
+  const animationPlayingRef = useRef(animationPlaying);
+  const renderQualityRef = useRef(renderQuality);
 
   // Mount Three.js once in an isolated ref container so React HUD state never resets WebGL
   useEffect(() => {
@@ -101,6 +106,7 @@ export default function App() {
   }, []);
 
   const handleSelectRenderQuality = useCallback((quality: RenderQuality) => {
+    renderQualityRef.current = quality;
     setRenderQuality(quality);
     controllerRef.current?.setRenderQuality(quality);
   }, []);
@@ -117,20 +123,19 @@ export default function App() {
       if (!pose) return;
       const trimmed = customName.trim();
       const id = `view-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-      setSavedViews((prev) => {
-        const name = trimmed.length > 0 ? trimmed : createDefaultViewName(activeScene, prev);
-        const entry: SavedCameraView = {
-          id,
-          name,
-          sceneId: activeScene,
-          createdAt: Date.now(),
-          ...pose,
-        };
-        const next = [entry, ...prev];
-        persistSavedCameraViews(next);
-        return next;
-      });
+      const prev = savedViewsRef.current;
+      const name = trimmed.length > 0 ? trimmed : createDefaultViewName(activeScene, prev);
+      const entry: SavedCameraView = {
+        id,
+        name,
+        sceneId: activeScene,
+        createdAt: Date.now(),
+        ...pose,
+      };
+      const next = [entry, ...prev];
+      savedViewsRef.current = next;
+      persistSavedCameraViews(next);
+      setSavedViews(next);
       setActivePreset(null);
       setActiveBookmarkId(id);
     },
@@ -148,19 +153,18 @@ export default function App() {
     (viewId: string) => {
       const pose = controllerRef.current?.getCameraPose();
       if (!pose) return;
-      setSavedViews((prev) => {
-        const next = prev.map((v) =>
-          v.id === viewId
-            ? {
-                ...v,
-                sceneId: activeScene,
-                ...pose,
-              }
-            : v,
-        );
-        persistSavedCameraViews(next);
-        return next;
-      });
+      const next = savedViewsRef.current.map((v) =>
+        v.id === viewId
+          ? {
+              ...v,
+              sceneId: activeScene,
+              ...pose,
+            }
+          : v,
+      );
+      savedViewsRef.current = next;
+      persistSavedCameraViews(next);
+      setSavedViews(next);
       setActivePreset(null);
       setActiveBookmarkId(viewId);
     },
@@ -170,40 +174,37 @@ export default function App() {
   const handleRenameSavedView = useCallback((viewId: string, nextName: string) => {
     const trimmed = nextName.trim();
     if (!trimmed) return;
-    setSavedViews((prev) => {
-      const next = prev.map((v) => (v.id === viewId ? { ...v, name: trimmed } : v));
-      persistSavedCameraViews(next);
-      return next;
-    });
+    const next = savedViewsRef.current.map((v) => (v.id === viewId ? { ...v, name: trimmed } : v));
+    savedViewsRef.current = next;
+    persistSavedCameraViews(next);
+    setSavedViews(next);
   }, []);
 
   const handleDeleteSavedView = useCallback((viewId: string) => {
-    setSavedViews((prev) => {
-      const next = prev.filter((v) => v.id !== viewId);
-      persistSavedCameraViews(next);
-      return next;
-    });
+    const next = savedViewsRef.current.filter((v) => v.id !== viewId);
+    savedViewsRef.current = next;
+    persistSavedCameraViews(next);
+    setSavedViews(next);
     setActiveBookmarkId((prev) => (prev === viewId ? null : prev));
   }, []);
 
   const handleToggleLayer = useCallback((key: keyof LayerVisibility) => {
-    setLayers((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      controllerRef.current?.setLayerVisibility(next);
-      return next;
-    });
+    const next = { ...layersRef.current, [key]: !layersRef.current[key] };
+    layersRef.current = next;
+    setLayers(next);
+    controllerRef.current?.setLayerVisibility(next);
   }, []);
 
   const handleChangeLighting = useCallback((key: keyof LightingSettings, value: number) => {
-    setLightingSettings((prev) => {
-      const next = { ...prev, [key]: value };
-      controllerRef.current?.setLightingSettings(next);
-      return next;
-    });
+    const next = { ...lightingRef.current, [key]: value };
+    lightingRef.current = next;
+    setLightingSettings(next);
+    controllerRef.current?.setLightingSettings(next);
   }, []);
 
   const handleResetLighting = useCallback(() => {
     const next = { ...DEFAULT_LIGHTING_SETTINGS };
+    lightingRef.current = next;
     setLightingSettings(next);
     controllerRef.current?.setLightingSettings(next);
   }, []);
@@ -246,11 +247,10 @@ export default function App() {
   }, []);
 
   const handleToggleAnimation = useCallback(() => {
-    setAnimationPlaying((prev) => {
-      const next = !prev;
-      controllerRef.current?.setAnimationPlaying(next);
-      return next;
-    });
+    const next = !animationPlayingRef.current;
+    animationPlayingRef.current = next;
+    setAnimationPlaying(next);
+    controllerRef.current?.setAnimationPlaying(next);
   }, []);
 
   const handleExportImage = useCallback(() => {
@@ -298,11 +298,10 @@ export default function App() {
       }
       const key = e.key.toLowerCase();
       if (key === 'q') {
-        setRenderQuality((prev) => {
-          const next: RenderQuality = prev === 'low' ? 'high' : 'low';
-          controllerRef.current?.setRenderQuality(next);
-          return next;
-        });
+        const next: RenderQuality = renderQualityRef.current === 'low' ? 'high' : 'low';
+        renderQualityRef.current = next;
+        setRenderQuality(next);
+        controllerRef.current?.setRenderQuality(next);
       } else if (key === 'h') {
         setHudCollapsed((prev) => !prev);
       } else if (key === 'r') {
@@ -376,9 +375,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Compact viewport-first modeling breakdown HUD */}
-      {!webglError && (
-        <BreakdownHud
+      {/* Compact viewport-first modeling breakdown HUD. Kept mounted even under the
+          WebGL error overlay so drawer / rename / input local state is not reset. */}
+      <BreakdownHud
           activeScene={activeScene}
           viewMode={viewMode}
           renderQuality={renderQuality}
@@ -409,7 +408,6 @@ export default function App() {
           onResetCamera={handleResetCamera}
           onExportImage={handleExportImage}
         />
-      )}
     </main>
   );
 }

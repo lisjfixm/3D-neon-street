@@ -1007,9 +1007,10 @@ export interface CarRig {
 export function createLowPolyCar(
   mats: SceneMaterialLibrary,
   bodyKey: 'carBodyNavy' | 'carBodySlate' | 'carBodyPlum' | 'carBodyYellow',
+  isDynamic = true,
 ): THREE.Group {
   const group = new THREE.Group();
-  group.userData.isDynamic = true;
+  group.userData.isDynamic = isDynamic;
   const len = CAR_LENGTH; // 4.3m
   const wid = 1.84;
   const wheelRadius = 0.34;

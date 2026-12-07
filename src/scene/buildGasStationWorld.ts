@@ -459,7 +459,7 @@ export function buildGasStationWorld(
   // 3. ONE BLOCKY CAR STOPPED AT PUMP, VENDING MACHINE, TRASH BINS & FOREGROUND
   // =========================================================================
   // One blocky car stopped neatly beside the front pump lane
-  const stoppedCar = createLowPolyCar(mats, 'carBodySlate');
+  const stoppedCar = createLowPolyCar(mats, 'carBodySlate', false);
   stoppedCar.position.set(-1.3, PAD_Y, 0.65);
   stoppedCar.rotation.y = Math.PI / 2;
   propsGroup.add(stoppedCar);
