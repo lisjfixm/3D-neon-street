@@ -10,6 +10,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import { createSmallPlanterPot } from './microDetails';
 
 const DECK_Y = 2.0;
 const WALKWAY_W = 6.2;
@@ -699,6 +700,18 @@ export function buildBoardwalkWorld(
   railViewer.position.set(2.15, DECK_Y, -19.5);
   railViewer.rotation.y = Math.PI * 0.48;
   propsGroup.add(railViewer);
+
+  // Extra static furnishings: planters on the lighthouse pier head, clear of the tower
+  // plinth and perimeter railings.
+  const pierPlanterL = createSmallPlanterPot(mats, true);
+  pierPlanterL.position.set(-3.2, DECK_Y, -38.6);
+  pierPlanterL.rotation.y = 0.2;
+  propsGroup.add(pierPlanterL);
+
+  const pierPlanterR = createSmallPlanterPot(mats, false);
+  pierPlanterR.position.set(3.2, DECK_Y, -38.6);
+  pierPlanterR.rotation.y = -0.3;
+  propsGroup.add(pierPlanterR);
 
   // =========================================================================
   // 5. DISTANT STRAIGHT HORIZON & OPPOSITE-BANK SILHOUETTES IN HAZE

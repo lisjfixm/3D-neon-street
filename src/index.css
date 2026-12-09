@@ -22,6 +22,22 @@
     outline: 2px solid #5b7cfa;
     outline-offset: 2px;
   }
+
+  /* Reinforce a visible focus ring on form controls that suppress the base
+     outline via `focus:outline-none`, so keyboard focus never becomes invisible. */
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible {
+    outline: 2px solid #5b7cfa;
+    outline-offset: 2px;
+  }
+
+  /* Hidden (aria-hidden) containers must not keep focusable controls in the
+     sequential tab order even if a descendant overrides visibility. */
+  [aria-hidden='true'] :is(button, a, input, select, textarea, [tabindex]) {
+    visibility: hidden;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

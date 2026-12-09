@@ -5,6 +5,7 @@ import {
   applyAaaFoliageShader,
   applyAaaWetGroundShader,
   applyInteriorMappingWindowShader,
+  createV2GroundMistMaterial,
   createV2SteamPlumeMaterial,
 } from './aaaShaders';
 import { computeNeonFlickerFactor } from './neonFlicker';
@@ -131,6 +132,7 @@ export interface SceneMaterialLibrary {
   lightConeCyan: THREE.ShaderMaterial;
   lightConeMagenta: THREE.ShaderMaterial;
   steamPlume: THREE.ShaderMaterial;
+  groundMist: THREE.ShaderMaterial;
 
   // Breakdown view overrides
   clayOverride: THREE.MeshStandardMaterial;
@@ -2521,6 +2523,8 @@ export function createMaterialLibrary(
   const lightConeCyan = trackMat(createVolumetricShaftMaterial(0x46ecff, 0.22));
   const lightConeMagenta = trackMat(createVolumetricShaftMaterial(0xff52b8, 0.2));
   const steamPlume = trackMat(createV2SteamPlumeMaterial(uWaterTime, 0x9ec8ff));
+  // Low-lying drifting haze bank hugging the pavement (horizontal drift; distinct from rising vent steam)
+  const groundMist = trackMat(createV2GroundMistMaterial(uWaterTime, 0x8fb6c9, 0.18));
 
   // Breakdown Mode Overrides
   const clayOverride = trackMat(
@@ -3136,6 +3140,7 @@ export function createMaterialLibrary(
     lightConeCyan,
     lightConeMagenta,
     steamPlume,
+    groundMist,
     clayOverride,
     clayAccent,
     lightmapDarkOverride,

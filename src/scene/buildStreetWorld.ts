@@ -27,6 +27,8 @@ import {
   createVendingMachine,
   tagMesh,
 } from './geometryBuilders';
+import { createWoodBench } from './neonSceneHelpers';
+import { createSmallPlanterPot } from './microDetails';
 
 /**
  * Low-poly night market awning stall interior: stall mat, square wooden table & benches,
@@ -1113,6 +1115,27 @@ export function buildStreetWorld(
   marketBike.rotation.y = bikePt.frame.angleY + Math.PI / 2 - 0.08;
   marketBike.rotation.x = -0.18; // Leaning against the shop wall
   propsGroup.add(marketBike);
+
+  // Extra static furnishings: planters tucked against far-side shopfronts + a rest bench,
+  // kept off the pedestrian walk band and clear of the side-alley crosswalk.
+  const streetPlanterR = createSmallPlanterPot(mats, true);
+  const ptStreetPlanterR = getStreetOffsetPoint(0.56, halfRoad + SIDEWALK_WIDTH - 0.28, CURB_HEIGHT);
+  streetPlanterR.position.copy(ptStreetPlanterR.position);
+  streetPlanterR.rotation.y = ptStreetPlanterR.frame.angleY + 0.35;
+  propsGroup.add(streetPlanterR);
+
+  const streetPlanterL = createSmallPlanterPot(mats, false);
+  const ptStreetPlanterL = getStreetOffsetPoint(0.53, -(halfRoad + SIDEWALK_WIDTH - 0.28), CURB_HEIGHT);
+  streetPlanterL.position.copy(ptStreetPlanterL.position);
+  streetPlanterL.rotation.y = ptStreetPlanterL.frame.angleY - 0.25;
+  propsGroup.add(streetPlanterL);
+
+  const streetBench = createWoodBench(mats, 1.8);
+  const ptStreetBench = getStreetOffsetPoint(0.6, halfRoad + SIDEWALK_WIDTH - 0.3, CURB_HEIGHT);
+  streetBench.position.copy(ptStreetBench.position);
+  const benchFaceR = ptStreetBench.frame.right.clone().negate();
+  streetBench.rotation.y = Math.atan2(benchFaceR.x, benchFaceR.z);
+  propsGroup.add(streetBench);
 
   // Warm bulb strings draping from the landmark awning corners to adjacent shop awnings & lampposts!
   const awningCornerNear = getStreetOffsetPoint(0.246, halfRoad + 2.25, CURB_HEIGHT + 2.85).position;

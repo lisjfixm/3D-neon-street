@@ -175,16 +175,39 @@ function createFloorFogShader(uTime: { value: number }, colorHex: number): THREE
       uniform vec3 uColor;
       uniform float uOpacity;
 
-      float wave(vec2 p) {
-        return sin(p.x * 3.2 + uTime * 0.22) * cos(p.y * 2.8 - uTime * 0.16) * 0.5 + 0.5;
+      float fogHash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float fogNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = fogHash(i);
+        float b = fogHash(i + vec2(1.0, 0.0));
+        float c = fogHash(i + vec2(0.0, 1.0));
+        float d = fogHash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+      float fogFbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int i = 0; i < 3; i++) {
+          v += a * fogNoise(p);
+          p = rot * p * 2.04 + vec2(17.1, 31.7);
+          a *= 0.5;
+        }
+        return v;
       }
 
       void main() {
         vec2 d = vUv - 0.5;
         float edge = smoothstep(0.5, 0.08, length(d));
-        float w1 = wave(vUv * 2.4 + vec2(uTime * 0.03, 0.0));
-        float w2 = wave(vUv * 4.2 - vec2(0.0, uTime * 0.025));
-        float density = edge * (0.45 + 0.55 * (w1 * 0.6 + w2 * 0.4));
+        // Organic drifting damp haze: FBM advected horizontally, slow breathing only
+        vec2 drift = vec2(vUv.x * 2.4 + uTime * 0.035, vUv.y * 2.4 - uTime * 0.026);
+        float n1 = fogFbm(drift);
+        float n2 = fogNoise(drift * 2.7 + vec2(uTime * 0.018, -uTime * 0.012));
+        float density = edge * (0.40 + 0.60 * (n1 * 0.66 + n2 * 0.34));
         gl_FragColor = vec4(uColor, density * uOpacity);
       }
     `,

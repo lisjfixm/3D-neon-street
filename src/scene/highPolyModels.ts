@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
-import { TaggedMeshData } from './types';
+import { NeonSignStyle, TaggedMeshData, VendingMachineVariant } from './types';
 
+/**
+ * 為 V2 高模網格寫入 `userData.breakdown` 標記（qualityTier 固定為 'high'）。
+ * 高模預設隱藏，待高模階段啟用時才顯示。
+ */
 function tagHigh(
   mesh: THREE.Mesh,
   options: { isEmissive?: boolean; isOverlay?: boolean } = {},
@@ -329,6 +333,7 @@ export function attachHighPolyCar(
   spokeGeo.dispose();
 }
 
+/** 高模行人要掛載到的既有低模骨架樞紐（與 PedestrianRig 對應）。 */
 export interface HighPolyPedestrianTargets {
   legL: THREE.Group;
   legR: THREE.Group;
@@ -860,7 +865,7 @@ export function attachHighPolyLamppost(
 export function attachHighPolyVendingMachine(
   parent: THREE.Group,
   mats: SceneMaterialLibrary,
-  variant: 'cyan' | 'orange' | 'magenta',
+  variant: VendingMachineVariant,
 ): void {
   const glowMat =
     variant === 'cyan'
@@ -1107,7 +1112,7 @@ export function attachHighPolyBicycle(
  */
 export function attachHighPolyNeonSign(
   parent: THREE.Group,
-  style: 'verticalBars' | 'diamondBadge' | 'ringBlock' | 'steppedFrame',
+  style: NeonSignStyle,
   primaryMat: THREE.MeshStandardMaterial,
   edgeMat: THREE.MeshStandardMaterial,
   mats: SceneMaterialLibrary,

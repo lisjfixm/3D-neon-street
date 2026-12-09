@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+/** 內建場景識別碼：一般街景系列（street…market）與廢棄機構系列（z30…z43）。 */
 export type SceneId =
   | 'street'
   | 'rooftop'
@@ -26,12 +27,25 @@ export type SceneId =
   | 'z40'
   | 'z43';
 
+/** 檢視著色模式：實景、黏土、線框、烘焙光圖。 */
 export type ViewMode = 'lit' | 'clay' | 'wireframe' | 'lightmap';
 
+/** 渲染品質階層：低模或高模。 */
 export type RenderQuality = 'low' | 'high';
 
+/** 預設攝影機構圖名稱。 */
 export type CameraPresetId = 'hero' | 'focal' | 'scale' | 'aerial';
 
+/** 場景拆解分層名稱（不含比例網格層）。 */
+export type SceneLayerName = 'focal' | 'surround' | 'ground' | 'props';
+
+/** 抽象幾何霓虹招牌樣式（不使用可辨識文字）。 */
+export type NeonSignStyle = 'verticalBars' | 'diamondBadge' | 'ringBlock' | 'steppedFrame';
+
+/** 販賣機配色變體。 */
+export type VendingMachineVariant = 'cyan' | 'orange' | 'magenta';
+
+/** 各拆解分層的顯示開關。 */
 export interface LayerVisibility {
   ground: boolean;
   focal: boolean;
@@ -40,6 +54,7 @@ export interface LayerVisibility {
   scaleGrid: boolean;
 }
 
+/** 初始分層顯示狀態：除比例網格外全部開啟。 */
 export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   ground: true,
   focal: true,
@@ -48,6 +63,7 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   scaleGrid: false,
 };
 
+/** 即時燈光強度調整參數（0 以上倍率）。 */
 export interface LightingSettings {
   ambientIntensity: number;
   keyLightIntensity: number;
@@ -55,6 +71,7 @@ export interface LightingSettings {
   flickerIntensity: number;
 }
 
+/** 預設燈光：環境／主光／霓虹皆滿倍率，閃爍強度 0.3。 */
 export const DEFAULT_LIGHTING_SETTINGS: LightingSettings = {
   ambientIntensity: 1,
   keyLightIntensity: 1,
@@ -62,6 +79,7 @@ export const DEFAULT_LIGHTING_SETTINGS: LightingSettings = {
   flickerIntensity: 0.3,
 };
 
+/** 攝影機位置、注視點、歐拉角與視場角。 */
 export interface CameraPose {
   position: [number, number, number];
   target: [number, number, number];
@@ -69,6 +87,7 @@ export interface CameraPose {
   fov: number;
 }
 
+/** 已儲存的攝影機視圖，附名稱、所屬場景與建立時間。 */
 export interface SavedCameraView extends CameraPose {
   id: string;
   name: string;
@@ -76,6 +95,7 @@ export interface SavedCameraView extends CameraPose {
   createdAt: number;
 }
 
+/** 一組預設攝影機構圖。 */
 export interface CameraPreset {
   id: CameraPresetId;
   label: string;
@@ -85,6 +105,7 @@ export interface CameraPreset {
   fov: number;
 }
 
+/** 單一場景的中繼資料：標籤、強調色、比例摘要、分層名稱與攝影機預設。 */
 export interface SceneMetadataConfig {
   id: SceneId;
   shortLabel: string;
@@ -102,6 +123,7 @@ export interface SceneMetadataConfig {
   presets: Record<CameraPresetId, CameraPreset>;
 }
 
+/** 場景控制器對外暴露的命令介面（場景切換、檢視、燈光、分層、攝影機與截圖）。 */
 export interface SceneController {
   setActiveScene: (sceneId: SceneId, initialPose?: CameraPose) => void;
   setViewMode: (mode: ViewMode) => void;
@@ -1305,8 +1327,10 @@ export const SCENE_CONFIGS: Record<SceneId, SceneMetadataConfig> = {
   },
 };
 
+/** 網格所屬的 LOD：兩階段共用、僅低模、或僅高模。 */
 export type QualityTier = 'both' | 'low' | 'high';
 
+/** 寫入 mesh.userData.breakdown 的標記中繼資料，供線框／材質切換與 LOD 選用。 */
 export interface TaggedMeshData {
   originalMaterial: THREE.Material | THREE.Material[];
   isEmissive?: boolean;
@@ -1316,30 +1340,35 @@ export interface TaggedMeshData {
   qualityTier?: QualityTier;
 }
 
+/** 掛在動態物件（車、人）本機座標下的線框分段，隨物件一起動畫。 */
 export interface DynamicWireframeItem {
   line: THREE.LineSegments;
-  layer: 'focal' | 'surround' | 'ground' | 'props';
+  layer: SceneLayerName;
   qualityTier?: QualityTier;
 }
 
+/** 快取的一般燈光及其原始強度，供燈光倍率還原。 */
 export interface CachedLightEntry {
   light: THREE.Light;
   isAmbient: boolean;
   baseIntensity: number;
 }
 
+/** 快取的點光源及其原始強度。 */
 export interface CachedPointLightEntry {
   light: THREE.PointLight;
   baseIntensity: number;
 }
 
+/** 快取的已標記網格與其中繼資料。 */
 export interface CachedTaggedMeshEntry {
   mesh: THREE.Mesh;
   meta: TaggedMeshData;
 }
 
+/** 可升級為高模的候選網格：所屬分層、材質、世界座標尺度與底部高度。 */
 export interface HighDetailCandidate {
-  layer: 'focal' | 'surround' | 'ground' | 'props';
+  layer: SceneLayerName;
   mat: THREE.Material;
   worldCenter: [number, number, number];
   quat: [number, number, number, number];
@@ -1349,6 +1378,7 @@ export interface HighDetailCandidate {
   worldBottomY: number;
 }
 
+/** 一個場景組裝完成後回傳的完整群組容器：各分層 Group、快取、線框與世界燈光參數。 */
 export interface WorldSceneBundle {
   rootGroup: THREE.Group;
   skyGroup: THREE.Group;

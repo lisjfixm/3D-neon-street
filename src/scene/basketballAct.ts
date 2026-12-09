@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
 import { createScalePedestrian, tagMesh } from './geometryBuilders';
 import type { PedestrianRig } from './geometryBuilders';
+import { keepSharedGeometry } from './sceneOptimizer';
 
 // Shared soft blob shadow plane for grounded players. It is a child of the
 // player group, so it tracks movement and rotation on the flat court without
@@ -9,6 +10,15 @@ import type { PedestrianRig } from './geometryBuilders';
 // shared-library material and is not disposed with the world.
 const playerShadowGeo = new THREE.PlaneGeometry(0.74, 0.74);
 playerShadowGeo.rotateX(-Math.PI / 2);
+
+// Per-player jersey vest and shorts boxes are identical across the 12 squad
+// members, so the geometry is built once and shared; flagged to survive world
+// eviction alongside the shared contactShadow material.
+const vestGeo = new THREE.BoxGeometry(0.34, 0.34, 0.22);
+const shortGeo = new THREE.BoxGeometry(0.3, 0.16, 0.2);
+keepSharedGeometry(playerShadowGeo);
+keepSharedGeometry(vestGeo);
+keepSharedGeometry(shortGeo);
 
 /**
  * Animated low-poly basketball act with a rotating match schedule.
@@ -123,12 +133,12 @@ function createPlayer(
   const group = createScalePedestrian(mats, false);
   const rig = group.userData.pedRig as PedestrianRig;
 
-  const vest = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.22), jersey);
+  const vest = new THREE.Mesh(vestGeo, jersey);
   vest.position.set(0, 0.06, 0);
   rig.upperBody.add(vest);
 
   // Team-coloured shorts matching the jersey kit.
-  const short = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.2), jersey);
+  const short = new THREE.Mesh(shortGeo, jersey);
   short.position.set(0, 0.4, 0);
   group.add(short);
 
@@ -352,8 +362,23 @@ export function createBasketballMatch(
   let possessionTimer = 0;
   let passCooldown = 0;
 
-  const activePlayers = (): Player[] => players.filter((p) => p.active);
-  const teamOf = (team: Team): Player[] => activePlayers().filter((p) => p.team === team);
+  // Reusable per-frame player lists (zero GC): rebuilt once each frame instead
+  // of allocating a fresh filter array on every call.
+  const activeList: Player[] = [];
+  const teamList: Player[] = [];
+  const rebuildActive = (): void => {
+    activeList.length = 0;
+    for (const p of players) {
+      if (p.active) activeList.push(p);
+    }
+  };
+  const teamOf = (team: Team): Player[] => {
+    teamList.length = 0;
+    for (const p of activeList) {
+      if (p.team === team) teamList.push(p);
+    }
+    return teamList;
+  };
 
   const clampCourt = (v: THREE.Vector3) => {
     v.x = THREE.MathUtils.clamp(v.x, courtMinX, courtMaxX);
@@ -477,6 +502,7 @@ export function createBasketballMatch(
     if (phase === 'one' && phaseT >= ONE_DURATION) setPhase('five');
     else if (phase === 'five' && phaseT >= FIVE_DURATION) setPhase('one');
 
+    rebuildActive();
     possessionTimer += dt;
     passCooldown -= dt;
 
@@ -548,7 +574,7 @@ export function createBasketballMatch(
       const landed = applyBallGravity(ball, dt, groundY);
       if (landed && possessionTimer > 0.4) {
         // Nearest active player secures the rebound.
-        const act = activePlayers();
+        const act = activeList;
         let best = handler;
         let bestD = Infinity;
         for (const p of act) {
@@ -669,7 +695,7 @@ export function createBasketballMatch(
     }
 
     // Anti-overlap: push active players apart when they crowd the same spot.
-    const actives = activePlayers();
+    const actives = activeList;
     for (let i = 0; i < actives.length; i++) {
       for (let j = i + 1; j < actives.length; j++) {
         const a = actives[i];

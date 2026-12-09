@@ -14,10 +14,12 @@ import {
 import {
   addGroundReflectionBand,
   buildNeonNightSky,
+  createFacetedShrub,
   createFacetedTree,
   createNeonLampPost,
   createNoticeBoardBlock,
 } from './neonSceneHelpers';
+import { createSmallPlanterPot } from './microDetails';
 
 const DECK_Y = 4.6;
 const RAIL_H = 1.06; // Chest height
@@ -335,6 +337,26 @@ export function buildOverpassWorld(
   const bridgeWalkerB = createScalePedestrian(mats, false);
   bridgeWalkerB.position.set(4.5, DECK_Y + 0.05, -0.55);
   propsGroup.add(bridgeWalkerA, bridgeWalkerB);
+
+  // Extra static furnishings: deck planters tucked near the far rail ends, off the stair
+  // landings and the walker crossing band; low shrubs on the ground-level side sidewalks.
+  const deckPlanterL = createSmallPlanterPot(mats, true);
+  deckPlanterL.position.set(-10.4, DECK_Y + 0.04, -1.0);
+  deckPlanterL.rotation.y = 0.2;
+  propsGroup.add(deckPlanterL);
+
+  const deckPlanterR = createSmallPlanterPot(mats, false);
+  deckPlanterR.position.set(10.4, DECK_Y + 0.04, 1.0);
+  deckPlanterR.rotation.y = -0.3;
+  propsGroup.add(deckPlanterR);
+
+  const opShrubL = createFacetedShrub(mats, 0.85);
+  opShrubL.position.set(-11.5, 0.24, -14.0);
+  propsGroup.add(opShrubL);
+
+  const opShrubR = createFacetedShrub(mats, 0.85);
+  opShrubR.position.set(11.5, 0.24, -19.0);
+  propsGroup.add(opShrubR);
 
   // =========================================================================
   // 4. LIGHTING RIG (60% Dark Base, 20% Warm Lamps & Car Lights, 20% Neon)

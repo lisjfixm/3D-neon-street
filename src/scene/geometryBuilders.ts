@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
-import { DynamicWireframeItem, QualityTier, TaggedMeshData } from './types';
+import {
+  DynamicWireframeItem,
+  NeonSignStyle,
+  QualityTier,
+  SceneLayerName,
+  TaggedMeshData,
+  VendingMachineVariant,
+} from './types';
 import { GROUND_STORY_HEIGHT, STORY_HEIGHT, PEDESTRIAN_HEIGHT, CAR_LENGTH } from './streetCurve';
 import {
   attachHighPolyBicycle,
@@ -11,6 +18,24 @@ import {
   attachHighPolyVendingMachine,
 } from './highPolyModels';
 
+/** 線框覆蓋層：接觸陰影平面的渲染順序。 */
+const CONTACT_SHADOW_RENDER_ORDER = 2;
+/** 線框覆蓋層：半透疊加層（光晕、燈錐等）的渲染順序。 */
+const OVERLAY_RENDER_ORDER = 3;
+
+/** 線框邊緣偵測角度門檻（度）：一般低模用較小角度，高模用較大角度以抑制碎邊。 */
+const EDGE_ANGLE_THRESHOLD_LOW = 20;
+const EDGE_ANGLE_THRESHOLD_HIGH = 24;
+
+/** 線性同餘亂數：模數、乘數與取樣偏移（與既有種子隨機行為一致）。 */
+const RNG_MODULUS = 2147483647;
+const RNG_MULTIPLIER = 16807;
+const RNG_SAMPLE_OFFSET = 1;
+
+/**
+ * 為網格寫入 `userData.breakdown` 標記中繼資料，供 LOD 切換、線框與材質覆寫使用。
+ * 高模網格（qualityTier === 'high'）預設隱藏，待 V2 高模啟用時才顯示。
+ */
 export function tagMesh(
   mesh: THREE.Mesh,
   options: {
@@ -113,7 +138,7 @@ export function addContactShadow(
   geo.rotateX(-Math.PI / 2);
   const shadow = tagMesh(new THREE.Mesh(geo, mats.contactShadow), { isOverlay: true });
   shadow.position.y = y;
-  shadow.renderOrder = 2;
+  shadow.renderOrder = CONTACT_SHADOW_RENDER_ORDER;
   parent.add(shadow);
 }
 
@@ -122,7 +147,7 @@ export function addContactShadow(
  * Strictly NO legible text — pure geometric light-blocks for modeling reference.
  */
 export function createAbstractNeonSign(
-  style: 'verticalBars' | 'diamondBadge' | 'ringBlock' | 'steppedFrame',
+  style: NeonSignStyle,
   primaryMat: THREE.MeshStandardMaterial,
   edgeMat: THREE.MeshStandardMaterial,
   mats: SceneMaterialLibrary,
@@ -398,7 +423,7 @@ export function createLandmarkShop(mats: SceneMaterialLibrary): THREE.Group {
     isOverlay: true,
   });
   haloPlane.position.set(0, 0, 0.34);
-  haloPlane.renderOrder = 3;
+  haloPlane.renderOrder = OVERLAY_RENDER_ORDER;
   signGroup.add(haloPlane);
 
   // Small hanging flags & string ornaments suspended underneath the hero shop sign
@@ -572,7 +597,7 @@ export function createLandmarkShop(mats: SceneMaterialLibrary): THREE.Group {
     isOverlay: true,
   });
   warmHalo.position.set(0, 1.85, 0.62);
-  warmHalo.renderOrder = 3;
+  warmHalo.renderOrder = OVERLAY_RENDER_ORDER;
   kioskGroup.add(warmHalo);
 
   group.add(kioskGroup);
@@ -608,6 +633,7 @@ export function createLandmarkShop(mats: SceneMaterialLibrary): THREE.Group {
   return group;
 }
 
+/** 建築塊體規格：尺度、樓層、屋頂類型、材質鍵、可選霓虹招牌與隨機種子。 */
 export interface BuildingSpec {
   width: number;
   depth: number;
@@ -616,7 +642,7 @@ export interface BuildingSpec {
   wallMatKey: 'wallDarkA' | 'wallDarkB' | 'wallDarkC' | 'wallForeground' | 'wallDistant';
   awningMatKey?: 'awningMagenta' | 'awningTeal' | 'awningOchre' | 'awningViolet';
   neonSign?: {
-    style: 'verticalBars' | 'diamondBadge' | 'ringBlock' | 'steppedFrame';
+    style: NeonSignStyle;
     primary: 'neonCyan' | 'neonPurple' | 'neonOrange' | 'neonMagenta';
     edge: 'neonCyan' | 'neonMagenta' | 'neonYellow' | 'neonPurple';
     side: 'left' | 'right';
@@ -628,12 +654,13 @@ export interface BuildingSpec {
   shopfrontGlow?: 'warm' | 'cyan' | 'none';
 }
 
+/** 以整數種子產生可重現的線性同餘亂數產生器，回傳 [0, 1) 區間值。 */
 function seededRand(seed: number): () => number {
-  let s = seed % 2147483647;
-  if (s <= 0) s += 2147483646;
+  let s = seed % RNG_MODULUS;
+  if (s <= 0) s += RNG_MODULUS - RNG_SAMPLE_OFFSET;
   return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
+    s = (s * RNG_MULTIPLIER) % RNG_MODULUS;
+    return (s - RNG_SAMPLE_OFFSET) / (RNG_MODULUS - RNG_SAMPLE_OFFSET);
   };
 }
 
@@ -906,7 +933,7 @@ export function createLamppost(mats: SceneMaterialLibrary): THREE.Group {
  */
 export function createVendingMachine(
   mats: SceneMaterialLibrary,
-  variant: 'cyan' | 'orange' | 'magenta',
+  variant: VendingMachineVariant,
 ): THREE.Group {
   const group = new THREE.Group();
   const glowMat =
@@ -993,6 +1020,7 @@ export function createCrateCluster(mats: SceneMaterialLibrary, variant = 0): THR
   return group;
 }
 
+/** 車輛動畫骨架：四個輪子樞紐、車身群組與輪徑。 */
 export interface CarRig {
   wheels: THREE.Object3D[];
   bodyGroup: THREE.Group;
@@ -1114,6 +1142,7 @@ export function animateCarRig(car: THREE.Group, wheelSpin: number, elapsed: numb
   rig.bodyGroup.rotation.z = Math.sin(elapsed * 5.2 + phase) * 0.008;
 }
 
+/** 行人動畫骨架：雙腿、雙臂、上半身、頭部樞紐與上半身基準高度。 */
 export interface PedestrianRig {
   legL: THREE.Group;
   legR: THREE.Group;
@@ -1265,7 +1294,7 @@ export function buildLayerEdgeWireframes(
   source: THREE.Group,
   wireframeGroup: THREE.Group,
   dynamicWireframes: DynamicWireframeItem[],
-  layerName: 'focal' | 'surround' | 'ground' | 'props',
+  layerName: SceneLayerName,
   lineMat: THREE.LineBasicMaterial,
 ): void {
   const layerWire = new THREE.Group();
@@ -1290,7 +1319,10 @@ export function buildLayerEdgeWireframes(
     // Defer static Version 2 high-poly wireframes lazily to ensureHighDetailWireframes
     if (!inDyn && meta?.qualityTier === 'high') return;
 
-    const edgesGeo = new THREE.EdgesGeometry(obj.geometry, meta?.qualityTier === 'high' ? 24 : 20);
+    const edgesGeo = new THREE.EdgesGeometry(
+      obj.geometry,
+      meta?.qualityTier === 'high' ? EDGE_ANGLE_THRESHOLD_HIGH : EDGE_ANGLE_THRESHOLD_LOW,
+    );
     const lineSeg = new THREE.LineSegments(edgesGeo, lineMat);
 
     if (inDyn) {

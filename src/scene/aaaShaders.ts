@@ -798,3 +798,55 @@ export function applyAaaFoliageShader(
     );
   };
 }
+
+/**
+ * GPU-animated low-lying ground mist sheet ShaderMaterial for Version 2 open scenes.
+ * Differs from the rising `createV2SteamPlumeMaterial` vent plume: this layer hugs the
+ * pavement, drifts horizontally with FBM advection, and fades to zero at the plane edges.
+ * Time is driven exclusively through the shared `uTime` uniform (no per-frame CPU config).
+ * Normal blending keeps the mist a soft light-blocking haze rather than an additive glow.
+ */
+export function createV2GroundMistMaterial(
+  uTime: { value: number },
+  colorHex = 0x8fb6c9,
+  density = 0.18,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime,
+      uColor: { value: new THREE.Color(colorHex) },
+      uDensity: { value: density },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader:
+      `uniform float uTime;\nuniform vec3 uColor;\nuniform float uDensity;\nvarying vec2 vUv;\nvarying vec3 vWorldPos;\n` +
+      GLSL_NOISE_HELPERS +
+      `
+      void main() {
+        // Slow horizontal drift + gentle cellular breathing so the haze never looks static
+        vec2 driftUv = vec2(vWorldPos.x * 0.16 + uTime * 0.028, vWorldPos.z * 0.16 - uTime * 0.020);
+        float n1 = aaaFbm(driftUv);
+        float n2 = aaaNoise2D(driftUv * 2.6 + vec2(uTime * 0.015, -uTime * 0.011));
+        float densityField = smoothstep(0.34, 0.82, n1 * 0.72 + n2 * 0.28);
+        // Feather the rectangular plane into an organic mist bank on all four edges
+        vec2 edge = smoothstep(0.0, 0.34, vUv) * smoothstep(1.0, 0.66, vUv);
+        float edgeMask = edge.x * edge.y;
+        float alpha = densityField * edgeMask * uDensity;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+      `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
+  });
+}

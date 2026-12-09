@@ -17,6 +17,7 @@ import {
   createNeonLampPost,
   createWoodBench,
 } from './neonSceneHelpers';
+import { createSmallPlanterPot } from './microDetails';
 
 const BANK_Y = 1.2;
 const WATER_Y = 0.0;
@@ -326,6 +327,18 @@ export function buildRiversideWorld(
   const walkerB = createScalePedestrian(mats, false);
   walkerB.position.set(riverEdgeX(-11.0) - 3.2, BANK_Y + 0.08, -11.0);
   propsGroup.add(walkerA, walkerB);
+
+  // Extra static furnishings: planters resting on the inland lawn strip, clear of the
+  // stone walkway (edgeX - 4.6), benches, lamp posts, pond rim and tree canopies.
+  const rvPlanterA = createSmallPlanterPot(mats, true);
+  rvPlanterA.position.set(-7.8, BANK_Y, 6.4);
+  rvPlanterA.rotation.y = 0.35;
+  propsGroup.add(rvPlanterA);
+
+  const rvPlanterB = createSmallPlanterPot(mats, false);
+  rvPlanterB.position.set(-8.2, BANK_Y, 0.8);
+  rvPlanterB.rotation.y = -0.25;
+  propsGroup.add(rvPlanterB);
 
   // =========================================================================
   // 3. LIGHTING RIG (60% Dark Base, 20% Warm Yellow Lamps, 20% Neon Accents)

@@ -10,6 +10,8 @@ import { createWavingFlag } from './acts/wavingFlag';
 import { createStrayDog } from './acts/strayDog';
 import { createWindSpinner } from './acts/windSpinner';
 import { createButterfly } from './acts/butterfly';
+import { createHoveringInsect } from './acts/hoveringInsect';
+import { createEaveTassel } from './acts/eaveTassel';
 
 export type { ActHandle };
 
@@ -1519,6 +1521,33 @@ export function attachMiniLife(
   for (const s of butterflyScenes) {
     if (s.sid !== id) continue;
     push(createButterfly(mats, { pos: s.pos, seed: s.seed }), 'ground');
+  }
+
+  // Small insects hovering in a tight circle over flower beds and open walks.
+  const insectScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'courtyard', pos: new THREE.Vector3(2.8, ground, 0.8), seed: 411 },
+    { sid: 'village', pos: new THREE.Vector3(-2.4, ground, 2.6), seed: 412 },
+    { sid: 'riverside', pos: new THREE.Vector3(3.2, ground, 1.6), seed: 413 },
+    { sid: 'market', pos: new THREE.Vector3(2.2, ground, 1.4), seed: 414 },
+    { sid: 'boardwalk', pos: new THREE.Vector3(-1.6, 2.01, 7.4), seed: 415 },
+  ];
+  for (const s of insectScenes) {
+    if (s.sid !== id) continue;
+    push(createHoveringInsect(mats, { pos: s.pos, seed: s.seed }), 'ground');
+  }
+
+  // Hanging eave ornaments swinging from awnings and upper overhangs.
+  const tasselScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'skybar', pos: new THREE.Vector3(1.8, 2.4, -1.6), seed: 421 },
+    { sid: 'cinema', pos: new THREE.Vector3(-2.4, 2.6, 0.6), seed: 422 },
+    { sid: 'konbini', pos: new THREE.Vector3(-2.4, 2.6, 1.4), seed: 423 },
+    { sid: 'market', pos: new THREE.Vector3(2.4, 2.4, 0.8), seed: 424 },
+    { sid: 'village', pos: new THREE.Vector3(2.2, 2.4, 1.0), seed: 425 },
+    { sid: 'courtyard', pos: new THREE.Vector3(2.4, 2.6, -1.6), seed: 426 },
+  ];
+  for (const t of tasselScenes) {
+    if (t.sid !== id) continue;
+    push(createEaveTassel(mats, { pos: t.pos, seed: t.seed }), 'props');
   }
 
   return (dt: number, elapsed: number) => {

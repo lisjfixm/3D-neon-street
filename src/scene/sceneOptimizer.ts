@@ -9,6 +9,13 @@ const _invLayerMat = new THREE.Matrix4();
 const _relMat = new THREE.Matrix4();
 const _identityMat = new THREE.Matrix4();
 
+// Identical repeated parts across every builder instance: built once and shared.
+// Flagged to survive world eviction so a later rebuild reuses the same GPU buffer.
+const lifebuoyBandGeo = new THREE.BoxGeometry(0.11, 0.16, 0.17);
+const drainBarGeo = new THREE.BoxGeometry(0.045, 0.038, 0.38);
+lifebuoyBandGeo.userData.keepOnDispose = true;
+drainBarGeo.userData.keepOnDispose = true;
+
 let _softParticleTexture: THREE.CanvasTexture | null = null;
 
 function getSoftParticleTexture(): THREE.CanvasTexture {
@@ -309,9 +316,19 @@ export function optimizeStaticWorld(
 }
 
 /**
+ * Marks a module-level geometry as shared across world instances. It is skipped
+ * by `disposeWorldResources` so an evicted world cannot free a GPU buffer that
+ * another resident or later-rebuilt world still references.
+ */
+export function keepSharedGeometry(geometry: THREE.BufferGeometry): void {
+  geometry.userData.keepOnDispose = true;
+}
+
+/**
  * Releases all GPU geometries and per-world materials owned by a single WorldSceneBundle
  * (used by LRU eviction and full renderer teardown). Materials listed in `sharedMaterials`
- * belong to the shared library and are intentionally left intact.
+ * belong to the shared library and are intentionally left intact; geometries flagged via
+ * `keepSharedGeometry` are likewise preserved.
  */
 export function disposeWorldResources(
   world: WorldSceneBundle,
@@ -331,7 +348,11 @@ export function disposeWorldResources(
   };
   world.rootGroup.traverse((obj) => {
     if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Points) {
-      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+      if (
+        obj.geometry &&
+        !disposedGeos.has(obj.geometry) &&
+        obj.geometry.userData?.keepOnDispose !== true
+      ) {
         disposedGeos.add(obj.geometry);
         obj.geometry.dispose();
       }
@@ -592,7 +613,7 @@ export function createLifebuoyBlock(mats: SceneMaterialLibrary): THREE.Group {
   group.add(ring);
   for (let i = 0; i < 4; i++) {
     const ang = (i * Math.PI) / 2;
-    const band = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 0.17), mats.ceramicCream));
+    const band = tagMesh(new THREE.Mesh(lifebuoyBandGeo, mats.ceramicCream));
     band.position.set(Math.cos(ang) * 0.28, Math.sin(ang) * 0.28, 0);
     band.rotation.z = ang;
     group.add(band);
@@ -669,7 +690,7 @@ export function createCurbDrain(mats: SceneMaterialLibrary): THREE.Group {
   frame.position.y = 0.015;
   group.add(frame);
   for (let i = -2; i <= 2; i++) {
-    const bar = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.038, 0.38), mats.metalPole));
+    const bar = tagMesh(new THREE.Mesh(drainBarGeo, mats.metalPole));
     bar.position.set(i * 0.13, 0.02, 0);
     group.add(bar);
   }

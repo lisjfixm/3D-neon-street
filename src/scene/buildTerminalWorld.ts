@@ -17,6 +17,7 @@ import {
   createNeonLampPost,
   createWoodBench,
 } from './neonSceneHelpers';
+import { createSmallPlanterPot } from './microDetails';
 
 const PLAT_Y = 0.28;
 const RAIL_H = 1.02;
@@ -360,6 +361,18 @@ export function buildTerminalWorld(
   const passB = createScalePedestrian(mats, false);
   passB.position.set(-3.6, PLAT_Y + 0.01, -9.2);
   propsGroup.add(passA, passB);
+
+  // Extra static furnishings: planters against the platform's rear wall line, clear of the
+  // waiting kiosk, shelter columns, bench/luggage cluster and passenger walking band.
+  const termPlanterA = createSmallPlanterPot(mats, true);
+  termPlanterA.position.set(-9.6, PLAT_Y, -12.0);
+  termPlanterA.rotation.y = 0.25;
+  propsGroup.add(termPlanterA);
+
+  const termPlanterB = createSmallPlanterPot(mats, false);
+  termPlanterB.position.set(-9.6, PLAT_Y, -22.0);
+  termPlanterB.rotation.y = -0.35;
+  propsGroup.add(termPlanterB);
 
   // Distant silhouettes: sparse lit urban blocks & tree silhouettes along far perimeter
   for (const [tx, tz, sc, v] of [

@@ -13,6 +13,7 @@ import {
   createScalePedestrian,
   tagMesh,
 } from './geometryBuilders';
+import { createSmallPlanterPot } from './microDetails';
 
 const SIDEWALK_Y = 0.22;
 
@@ -438,6 +439,18 @@ export function buildKonbiniWorld(
   const rainyCar = createLowPolyCar(mats, 'carBodySlate');
   rainyCar.position.set(-8.6, 0, -28);
   propsGroup.add(rainyCar);
+
+  // Extra static furnishings: two planters on the left sidewalk strip, clear of the
+  // store entrance, bus-stop bench, lamppost and the umbrella walker's path.
+  const konPlanterA = createSmallPlanterPot(mats, true);
+  konPlanterA.position.set(-4.4, SIDEWALK_Y, -5.6);
+  konPlanterA.rotation.y = 0.25;
+  propsGroup.add(konPlanterA);
+
+  const konPlanterB = createSmallPlanterPot(mats, false);
+  konPlanterB.position.set(-2.2, SIDEWALK_Y, -6.8);
+  konPlanterB.rotation.y = -0.4;
+  propsGroup.add(konPlanterB);
 
   // =========================================================================
   // 4. FINE ANIMATED RAIN LINES UNDER LIGHTS (Sleek Thin Streaks)

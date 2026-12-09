@@ -14,10 +14,12 @@ import {
 import {
   addGroundReflectionBand,
   buildNeonNightSky,
+  createFacetedShrub,
   createFacetedTree,
   createNeonLampPost,
   createWoodBench,
 } from './neonSceneHelpers';
+import { createSmallPlanterPot } from './microDetails';
 
 const TABLE_H = 0.86; // Stall table to waist
 
@@ -354,6 +356,26 @@ export function buildMarketWorld(
     v.rig.position.set(v.x, 0.04, v.baseZ);
     propsGroup.add(v.rig);
   }
+
+  // Extra static furnishings: planters and low shrubs along the outer plaza lanes,
+  // kept off the central aisle (x ±3.4) and clear of the outer stall fronts.
+  const mktPlanterL = createSmallPlanterPot(mats, true);
+  mktPlanterL.position.set(-8.6, 0.03, 6.2);
+  mktPlanterL.rotation.y = 0.3;
+  propsGroup.add(mktPlanterL);
+
+  const mktPlanterR = createSmallPlanterPot(mats, false);
+  mktPlanterR.position.set(8.6, 0.03, 5.8);
+  mktPlanterR.rotation.y = -0.2;
+  propsGroup.add(mktPlanterR);
+
+  const mktShrubL = createFacetedShrub(mats, 0.8);
+  mktShrubL.position.set(-8.7, 0.03, -2.0);
+  propsGroup.add(mktShrubL);
+
+  const mktShrubR = createFacetedShrub(mats, 0.8);
+  mktShrubR.position.set(8.7, 0.03, -2.4);
+  propsGroup.add(mktShrubR);
 
   // =========================================================================
   // 4. LIGHTING RIG (60% Dark Base, 20% Warm Stall Bulbs, 20% Neon Accents)

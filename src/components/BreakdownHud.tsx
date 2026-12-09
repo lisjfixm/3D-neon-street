@@ -161,11 +161,22 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
   onResetCamera,
   onExportImage,
 }) => {
-  // Arrow-key navigation for radio/tab groups: move focus between siblings and activate.
+  // Arrow-key navigation for radio/tab/toolbar toggle groups: move focus between
+  // siblings and activate. Home/End jump to first/last; Left/Right wrap around.
   const handleGroupArrowNav = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+    if (
+      e.key !== 'ArrowLeft' &&
+      e.key !== 'ArrowRight' &&
+      e.key !== 'ArrowUp' &&
+      e.key !== 'ArrowDown' &&
+      e.key !== 'Home' &&
+      e.key !== 'End'
+    )
+      return;
     const buttons = Array.from(
-      e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"], button[role="tab"]'),
+      e.currentTarget.querySelectorAll<HTMLButtonElement>(
+        'button[role="radio"], button[role="tab"], button[aria-pressed]',
+      ),
     );
     if (buttons.length === 0) return;
     e.preventDefault();
@@ -175,7 +186,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
     let next = current;
     if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = buttons.length - 1;
-    else if (e.key === 'ArrowRight') next = (current + 1) % buttons.length;
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (current + 1) % buttons.length;
     else next = (current - 1 + buttons.length) % buttons.length;
     buttons[next].focus();
     buttons[next].click();
@@ -326,6 +337,8 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
               type="button"
               role="radio"
               aria-checked={renderQuality === 'low'}
+              aria-keyshortcuts="q"
+              aria-label="版本 1 · 低模基準"
               onClick={() => onSelectRenderQuality('low')}
               title="版本 1：低多邊形平面著色、清晰切面與精簡面數，維持完全一致的構圖與視角 (快捷鍵 Q)"
               style={
@@ -358,6 +371,8 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
               type="button"
               role="radio"
               aria-checked={renderQuality === 'high'}
+              aria-keyshortcuts="q"
+              aria-label="版本 2 · 電影高模"
               onClick={() => onSelectRenderQuality('high')}
               title="版本 2：電影高模大改版 — 升級 512 PBR 材質、窗景內構、建築機電構件、體積光錐、微塵粒子與雙色輪廓光影 (快捷鍵 Q)"
               style={
@@ -409,6 +424,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
           title="展開下方場景列與工具控制列 (快捷鍵 H)"
           aria-expanded={!hudCollapsed}
           aria-controls="bottom-control-dock"
+          aria-keyshortcuts="h"
           className={`absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-lg border px-4 py-2 text-xs font-medium text-[#d8e1fa] transition-[transform,opacity,visibility,color,border-color] duration-200 ease-out hover:border-[#00e8ff]/50 hover:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
             hudCollapsed
               ? 'pointer-events-auto visible translate-y-0 opacity-100'
@@ -450,6 +466,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
               }}
               aria-expanded={!hudCollapsed}
               aria-controls="bottom-control-dock"
+              aria-keyshortcuts="h"
             >
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               <span>收合下方控制列</span>
@@ -525,6 +542,8 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
+                    aria-label={cfg.title}
+                    title={cfg.title}
                     onClick={() => onSelectScene(sid)}
                     style={
                       isSelected
@@ -549,6 +568,9 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
             {/* Optional Layer Breakdown Drawer anchored seamlessly above the dock */}
             {activeDrawer === 'layers' && !hudCollapsed && (
             <div
+              id="drawer-layers"
+              role="region"
+              aria-label="模型圖層拆解"
               className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5"
               style={{
                 backgroundColor: 'rgba(11, 14, 29, 0.92)',
@@ -600,6 +622,9 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
           {/* Optional Lighting Distribution Sliders Drawer anchored above the dock */}
           {activeDrawer === 'lighting' && !hudCollapsed && (
             <div
+              id="drawer-lighting"
+              role="region"
+              aria-label="光影強度分佈調整"
               className="mb-2 rounded-lg border px-4 py-3"
               style={{
                 backgroundColor: 'rgba(11, 14, 29, 0.93)',
@@ -669,6 +694,9 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
           {/* Optional 3-Scene x 3-Item Real-Time Scene Customizer Drawer */}
           {activeDrawer === 'customizer' && !hudCollapsed && (
             <div
+              id="drawer-customizer"
+              role="region"
+              aria-label="場景定製工坊"
               className="mb-2 rounded-lg border px-4 py-3"
               style={{
                 backgroundColor: 'rgba(11, 14, 29, 0.95)',
@@ -748,7 +776,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                 <div className="rounded-md border border-white/10 bg-[#0d1226]/90 p-2.5">
                   <div className="mb-1.5 flex items-center justify-between">
                     <span className="text-xs font-medium text-[#d8e3ff]">1. 主視覺霓虹招牌</span>
-                    <div className="flex items-center gap-1" role="group" aria-label="霓虹主題配色">
+                    <div className="flex items-center gap-1" role="group" aria-label="霓虹主題配色" onKeyDown={handleGroupArrowNav}>
                       {CUSTOM_ACCENT_PALETTES.map((pal) => {
                         const active = activeCustomization.accentPalette === pal.id;
                         return (
@@ -779,7 +807,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                       })}
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-1">
+                  <div className="grid grid-cols-1 gap-1" role="group" aria-label="主視覺霓虹招牌樣式" onKeyDown={handleGroupArrowNav}>
                     {CUSTOM_SIGN_OPTIONS.map((opt) => {
                       const active = activeCustomization.heroSignStyle === opt.id;
                       return (
@@ -816,7 +844,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                   <div className="mb-1.5 flex items-center justify-between">
                     <span className="text-xs font-medium text-[#d8e3ff]">2. 街角生活微景模組</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-1">
+                  <div className="grid grid-cols-1 gap-1" role="group" aria-label="街角生活微景模組" onKeyDown={handleGroupArrowNav}>
                     {CUSTOM_STREET_KIT_OPTIONS.map((opt) => {
                       const active = activeCustomization.streetKit === opt.id;
                       return (
@@ -853,7 +881,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                   <div className="mb-1.5 flex items-center justify-between">
                     <span className="text-xs font-medium text-[#d8e3ff]">3. 環境微動態氛圍</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-1">
+                  <div className="grid grid-cols-1 gap-1" role="group" aria-label="環境微動態氛圍" onKeyDown={handleGroupArrowNav}>
                     {CUSTOM_ATMOSPHERE_OPTIONS.map((opt) => {
                       const active = activeCustomization.atmosphereAddon === opt.id;
                       return (
@@ -891,6 +919,9 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
           {/* Optional My Views (Camera Bookmarks) Drawer anchored above the dock */}
           {activeDrawer === 'bookmarks' && !hudCollapsed && (
             <div
+              id="drawer-bookmarks"
+              role="region"
+              aria-label="我的視角書籤"
               className="mb-2 rounded-lg border px-4 py-3"
               style={{
                 backgroundColor: 'rgba(11, 14, 29, 0.94)',
@@ -1038,6 +1069,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                             <button
                               type="button"
                               onClick={() => onSelectSavedView(view)}
+                              aria-pressed={isActive}
                               className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-[#00e8ff]"
                               title={`切換至「${view.name}」（${viewScene.shortLabel}）`}
                             >
@@ -1148,7 +1180,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
               onKeyDown={handleGroupArrowNav}
             >
               <Camera className="mr-1 hidden h-3.5 w-3.5 text-[#7f8db5] sm:block" aria-hidden="true" />
-              {CAMERA_LIST.map((id) => {
+              {CAMERA_LIST.map((id, presetIndex) => {
                 const preset = sceneConfig.presets[id];
                 const isActive = activePreset === id;
                 return (
@@ -1157,6 +1189,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                     type="button"
                     role="radio"
                     aria-checked={isActive}
+                    aria-keyshortcuts={String(presetIndex + 1)}
                     onClick={() => onSelectPreset(id)}
                     title={preset.description}
                     className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
@@ -1185,6 +1218,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                     : 'border-white/12 bg-[#131933] text-[#c0cbe9] hover:border-white/25 hover:text-white'
                 }`}
                 aria-expanded={activeDrawer === 'bookmarks'}
+                aria-controls="drawer-bookmarks"
               >
                 <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
@@ -1197,12 +1231,14 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                 onClick={() =>
                   setActiveDrawer((prev) => (prev === 'layers' ? 'none' : 'layers'))
                 }
+                title="切換模型圖層拆解面板"
                 className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
                   activeDrawer === 'layers'
                     ? 'border-[#00e8ff]/55 bg-[#16274a] text-white'
                     : 'border-white/12 bg-[#131933] text-[#c0cbe9] hover:border-white/25 hover:text-white'
                 }`}
                 aria-expanded={activeDrawer === 'layers'}
+                aria-controls="drawer-layers"
               >
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>圖層拆解</span>
@@ -1220,6 +1256,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                     : 'border-white/12 bg-[#131933] text-[#c0cbe9] hover:border-white/25 hover:text-white'
                 }`}
                 aria-expanded={activeDrawer === 'lighting'}
+                aria-controls="drawer-lighting"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>光影強度</span>
@@ -1240,6 +1277,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                     : 'border-white/12 bg-[#131933] text-[#c0cbe9] hover:border-white/25 hover:text-white'
                 }`}
                 aria-expanded={activeDrawer === 'customizer'}
+                aria-controls="drawer-customizer"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>場景定製</span>
@@ -1255,6 +1293,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                     : 'border-white/12 bg-[#131933] text-[#c0cbe9] hover:border-white/25 hover:text-white'
                 }`}
                 aria-pressed={animationPlaying}
+                aria-keyshortcuts="Space"
               >
                 {animationPlaying ? (
                   <>
@@ -1291,6 +1330,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                 title="重置回預設主構圖視角 (R)"
                 className="flex items-center justify-center rounded-md border border-white/12 bg-[#131933] p-1.5 text-[#c0cbe9] transition-colors hover:border-white/25 hover:text-white focus-visible:outline-2 focus-visible:outline-[#00e8ff]"
                 aria-label="重置視角"
+                aria-keyshortcuts="r"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

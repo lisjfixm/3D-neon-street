@@ -702,6 +702,8 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     e.preventDefault();
     cancelAnimationFrame(rafId);
     clearTimeout(timeoutId);
+    rafId = 0;
+    timeoutId = 0;
     // Unblock the render loop: a context loss that interrupts an in-flight frame
     // would otherwise leave renderBusy stuck true and deadlock the next render.
     renderBusy = false;
@@ -714,9 +716,12 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   const rebuildAfterContextRestore = () => {
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
-      envRT.dispose();
-      envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      // Rebuild the PMREM target before releasing the old one, so a failed
+      // regeneration cannot leave a dead environment target bound to the scene.
+      const rebuilt = pmrem.fromScene(new RoomEnvironment(), 0.04);
       pmrem.dispose();
+      envRT.dispose();
+      envRT = rebuilt;
       scene.environment = envRT.texture;
     } catch {
       // Keep the previous environment fallback if regeneration fails.
@@ -728,6 +733,21 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     if (composer) {
       composer.setSize(viewportWidth, viewportHeight);
     }
+    if (gtaoPass) {
+      gtaoPass.setSize(
+        Math.max(1, Math.floor(viewportWidth * 0.75)),
+        Math.max(1, Math.floor(viewportHeight * 0.75)),
+      );
+    }
+    if (bloomPass) {
+      bloomPass.resolution.set(
+        Math.max(1, Math.floor(viewportWidth * 0.5)),
+        Math.max(1, Math.floor(viewportHeight * 0.5)),
+      );
+    }
+    // Re-resolve the current atmosphere: the just-disposed neon-city RT may still be
+    // referenced by scene.environment, so rebuild it lazily and restore env/fog/bloom.
+    applyGlobalAtmosphere(currentViewMode);
     renderer.compile(scene, camera);
   };
 
@@ -1055,7 +1075,12 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
         if (disposed) return;
         builderCache[sceneId] = builder;
         loadingSceneIds.delete(sceneId);
-        if (token !== sceneLoadToken) return;
+        // Stale token: the load was superseded by a newer scene switch. Purge any
+        // stashed pose so an old saved view cannot later be re-applied to this scene.
+        if (token !== sceneLoadToken) {
+          pendingPoseByScene.delete(sceneId);
+          return;
+        }
         const world = worlds[sceneId] ?? constructWorld(sceneId, builder);
         const pending = pendingPoseByScene.get(sceneId);
         pendingPoseByScene.delete(sceneId);
@@ -1064,8 +1089,10 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
       .catch((err) => {
         loadingSceneIds.delete(sceneId);
         // A stale token means the load was superseded by a newer scene switch: ignore it.
-        if (disposed || token !== sceneLoadToken) return;
-        pendingPoseByScene.delete(sceneId);
+        if (disposed || token !== sceneLoadToken) {
+          pendingPoseByScene.delete(sceneId);
+          return;
+        }
         // Otherwise this is a real chunk network/parse failure: surface it so the UI can retry.
         console.error(`[scene] failed to load ${sceneId}`, err);
         onSceneLoadError?.(sceneId);
@@ -1242,6 +1269,10 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     disposed = true;
     cancelAnimationFrame(rafId);
     clearTimeout(timeoutId);
+    rafId = 0;
+    timeoutId = 0;
+    renderBusy = false;
+    renderDirty = false;
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     resizeObserver.disconnect();
     controls.removeEventListener('start', onControlStart);
@@ -1249,6 +1280,12 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     controls.dispose();
     renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
+
+    // Drop all in-flight scene bookkeeping so a late async chunk callback cannot
+    // observe half-loaded state after teardown.
+    loadingSceneIds.clear();
+    pendingPoseByScene.clear();
+    worldLruOrder.length = 0;
 
     for (const [id, handle] of Object.entries(customHandles) as Array<
       [CustomizableSceneId, CustomSceneHandle | undefined]

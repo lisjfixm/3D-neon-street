@@ -312,7 +312,9 @@ export default function App() {
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
-        target?.closest('button, a, [role="button"], [role="tab"], [role="radio"], [contenteditable="true"]')
+        target?.closest(
+          'button, a, [role="button"], [role="tab"], [role="radio"], [role="checkbox"], [role="switch"], [role="option"], [role="menuitem"], [contenteditable="true"]',
+        )
       ) {
         return;
       }
@@ -356,7 +358,7 @@ export default function App() {
 
       {/* Graceful fallback if WebGL is unavailable or context lost */}
       {(webglError || contextLost) && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#0c1026] p-6">
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#0c1026] p-6" role="alert">
           <div className="max-w-md rounded-xl border border-[#8a9ee0]/25 bg-[#121733] p-6 text-center">
             <h2 className="text-base font-semibold text-[#f0f3fc]">
               {webglError ? '無法啟動 WebGL 3D 渲染環境' : 'WebGL 繪圖內容暫時中斷'}
@@ -372,7 +374,7 @@ export default function App() {
 
       {/* Scene chunk failed to load: offer an explicit retry instead of a blank view */}
       {sceneLoadError && !webglError && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#0c1026]/85 p-6">
+        <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#0c1026]/85 p-6" role="alert">
           <div className="max-w-md rounded-xl border border-[#8a9ee0]/25 bg-[#121733] p-6 text-center">
             <h2 className="text-base font-semibold text-[#f0f3fc]">場景載入失敗</h2>
             <p className="mt-2 text-sm text-[#9eaad0]">

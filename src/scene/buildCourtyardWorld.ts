@@ -18,6 +18,7 @@ import {
   createNoticeBoardBlock,
   createWoodBench,
 } from './neonSceneHelpers';
+import { createSmallPlanterPot } from './microDetails';
 
 const STORY_H = 3.6;
 
@@ -420,6 +421,18 @@ export function buildCourtyardWorld(
   const walkerB = createScalePedestrian(mats, false);
   walkerB.position.set(-3.1, 0.05, -6.2);
   propsGroup.add(walkerA, walkerB);
+
+  // Extra static furnishings: planters flanking the main wing entrance forecourt,
+  // kept off the walkway (-6.3..-2.1) and clear of the basketball court slab.
+  const courtPlanterL = createSmallPlanterPot(mats, true);
+  courtPlanterL.position.set(-7.5, 0.04, -16.8);
+  courtPlanterL.rotation.y = 0.3;
+  propsGroup.add(courtPlanterL);
+
+  const courtPlanterR = createSmallPlanterPot(mats, false);
+  courtPlanterR.position.set(8.0, 0.04, -16.8);
+  courtPlanterR.rotation.y = -0.5;
+  propsGroup.add(courtPlanterR);
 
   // Distant low-poly campus/neighborhood silhouette blocks fading into deep haze
   for (const [bx, bz, bw, bh, bd] of [
