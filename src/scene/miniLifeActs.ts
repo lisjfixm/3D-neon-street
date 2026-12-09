@@ -9,6 +9,7 @@ import { createPendulumLamp } from './acts/pendulumLamp';
 import { createWavingFlag } from './acts/wavingFlag';
 import { createStrayDog } from './acts/strayDog';
 import { createWindSpinner } from './acts/windSpinner';
+import { createButterfly } from './acts/butterfly';
 
 export type { ActHandle };
 
@@ -1505,6 +1506,19 @@ export function attachMiniLife(
   for (const s of spinnerScenes) {
     if (s.sid !== id) continue;
     push(createWindSpinner(mats, { pos: s.pos, seed: s.seed }), 'ground');
+  }
+
+  // Butterflies drifting over garden planters and open walks.
+  const butterflyScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'courtyard', pos: new THREE.Vector3(3.4, ground, 1.6), seed: 401 },
+    { sid: 'village', pos: new THREE.Vector3(-2.8, ground, 3.2), seed: 402 },
+    { sid: 'riverside', pos: new THREE.Vector3(3.6, ground, 2.0), seed: 403 },
+    { sid: 'market', pos: new THREE.Vector3(2.6, ground, 1.8), seed: 404 },
+    { sid: 'boardwalk', pos: new THREE.Vector3(-2.0, 2.01, 8.0), seed: 405 },
+  ];
+  for (const s of butterflyScenes) {
+    if (s.sid !== id) continue;
+    push(createButterfly(mats, { pos: s.pos, seed: s.seed }), 'ground');
   }
 
   return (dt: number, elapsed: number) => {

@@ -4,6 +4,7 @@ import {
   CUSTOMIZABLE_SCENE_IDS,
   CUSTOM_ACCENT_PALETTES,
   DEFAULT_SCENE_CUSTOMIZATIONS,
+  cloneDefaultCustomizations,
   getPaletteColors,
   isCustomizableSceneId,
   isCustomizationModified,
@@ -44,4 +45,41 @@ test('isCustomizationModified and getPaletteColors behave deterministically', ()
     assert.equal(resolved.id, p.id);
     assert.ok(resolved.primaryHex > 0 && resolved.secondaryHex > 0);
   }
+});
+
+test('cloneDefaultCustomizations returns an isolated fresh copy of all three scenes', () => {
+  const fresh = cloneDefaultCustomizations();
+  assert.deepEqual(Object.keys(fresh).sort(), [...CUSTOMIZABLE_SCENE_IDS].sort());
+  for (const id of CUSTOMIZABLE_SCENE_IDS) {
+    assert.equal(isCustomizationModified(id, fresh[id]), false);
+  }
+
+  const clone = cloneDefaultCustomizations();
+  // Mutating the clone must not leak back into the defaults or a second clone.
+  clone.street.streetKit = 'vending_bike';
+  clone.courtyard.atmosphereAddon = 'steam_pennants';
+  const second = cloneDefaultCustomizations();
+  assert.equal(second.street.streetKit, DEFAULT_SCENE_CUSTOMIZATIONS.street.streetKit);
+  assert.equal(
+    second.courtyard.atmosphereAddon,
+    DEFAULT_SCENE_CUSTOMIZATIONS.courtyard.atmosphereAddon,
+  );
+});
+
+test('getPaletteColors falls back to the first palette for an unknown id', () => {
+  const fallback = getPaletteColors('does_not_exist' as never);
+  assert.equal(fallback.id, CUSTOM_ACCENT_PALETTES[0].id);
+  const real = getPaletteColors(CUSTOM_ACCENT_PALETTES[1].id);
+  assert.equal(real.id, CUSTOM_ACCENT_PALETTES[1].id);
+});
+
+test('sanitizeCustomization rejects null/non-object payloads and unknown palette', () => {
+  const fromNull = sanitizeCustomization('street', null);
+  assert.deepEqual(fromNull, DEFAULT_SCENE_CUSTOMIZATIONS.street);
+
+  const unknownPalette = sanitizeCustomization('street', { accentPalette: 'neon_ghost' });
+  assert.equal(unknownPalette.accentPalette, DEFAULT_SCENE_CUSTOMIZATIONS.street.accentPalette);
+
+  const unknownKit = sanitizeCustomization('street', { streetKit: 'hover_cart' });
+  assert.equal(unknownKit.streetKit, DEFAULT_SCENE_CUSTOMIZATIONS.street.streetKit);
 });
