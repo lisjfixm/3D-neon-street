@@ -565,6 +565,9 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                     <button
                       key={key}
                       type="button"
+                      role="checkbox"
+                      aria-checked={active}
+                      aria-label={`顯示${sceneConfig.layerLabels[key]}`}
                       onClick={() => onToggleLayer(key)}
                       className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
                         active
@@ -905,9 +908,16 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                 </div>
 
                 {/* Scope Filter Segmented Control */}
-                <div className="flex items-center gap-1 rounded-md bg-[#090c1b] p-0.5">
+                <div
+                  className="flex items-center gap-1 rounded-md bg-[#090c1b] p-0.5"
+                  role="radiogroup"
+                  aria-label="書籤檢視範圍"
+                  onKeyDown={handleGroupArrowNav}
+                >
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={bookmarkFilter === 'all'}
                     onClick={() => setBookmarkFilter('all')}
                     className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
                       bookmarkFilter === 'all'
@@ -919,6 +929,8 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                   </button>
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={bookmarkFilter === 'current'}
                     onClick={() => setBookmarkFilter('current')}
                     className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
                       bookmarkFilter === 'current'
@@ -1093,13 +1105,20 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
             }}
           >
             {/* View Mode Segmented Control */}
-            <div className="flex items-center gap-1 rounded-lg bg-[#090c1b] p-1">
+            <div
+              className="flex items-center gap-1 rounded-lg bg-[#090c1b] p-1"
+              role="radiogroup"
+              aria-label="切換檢視模式"
+              onKeyDown={handleGroupArrowNav}
+            >
               {VIEW_MODES.map((m) => {
                 const isActive = viewMode === m.id;
                 return (
                   <button
                     key={m.id}
                     type="button"
+                    role="radio"
+                    aria-checked={isActive}
                     onClick={() => onSelectViewMode(m.id)}
                     style={
                       isActive
@@ -1122,7 +1141,12 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
             </div>
 
             {/* Camera Presets */}
-            <div className="flex items-center gap-1">
+            <div
+              className="flex items-center gap-1"
+              role="radiogroup"
+              aria-label="切換相機機位"
+              onKeyDown={handleGroupArrowNav}
+            >
               <Camera className="mr-1 hidden h-3.5 w-3.5 text-[#7f8db5] sm:block" aria-hidden="true" />
               {CAMERA_LIST.map((id) => {
                 const preset = sceneConfig.presets[id];
@@ -1131,6 +1155,8 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                   <button
                     key={id}
                     type="button"
+                    role="radio"
+                    aria-checked={isActive}
                     onClick={() => onSelectPreset(id)}
                     title={preset.description}
                     className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
@@ -1247,6 +1273,8 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                 type="button"
                 onClick={() => onToggleLayer('scaleGrid')}
                 title="切換 1 公尺地面網格與高度比例標尺"
+                aria-pressed={layers.scaleGrid}
+                aria-label="切換地面比例尺網格"
                 className={`flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#00e8ff] ${
                   layers.scaleGrid
                     ? 'border-[#00e8ff]/60 bg-[#14294d] text-[#7bf4ff]'
@@ -1271,6 +1299,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = React.memo(({
                 type="button"
                 onClick={onExportImage}
                 title="下載目前視角的 PNG 建模參考圖"
+                aria-label="匯出目前視角 PNG 參考圖"
                 className="flex items-center gap-1.5 rounded-md border border-white/12 bg-[#131933] px-2.5 py-1.5 text-xs font-medium text-[#c0cbe9] transition-colors hover:border-white/25 hover:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#00e8ff]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />

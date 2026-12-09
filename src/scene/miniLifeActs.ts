@@ -8,6 +8,7 @@ import { createWaterRipple } from './acts/waterRipples';
 import { createPendulumLamp } from './acts/pendulumLamp';
 import { createWavingFlag } from './acts/wavingFlag';
 import { createStrayDog } from './acts/strayDog';
+import { createWindSpinner } from './acts/windSpinner';
 
 export type { ActHandle };
 
@@ -1491,6 +1492,19 @@ export function attachMiniLife(
       createBirdFlyby(mats, { base: g.base, range: 16, arc: 0.9, period: 20, seed: g.seed, mat: mats.ceramicCream }),
       'props',
     );
+  }
+
+  // Colourful garden pinwheels spinning on open walks and plazas.
+  const spinnerScenes: Array<{ sid: SceneId; pos: THREE.Vector3; seed: number }> = [
+    { sid: 'street', pos: new THREE.Vector3(3.2, ground, 1.6), seed: 301 },
+    { sid: 'courtyard', pos: new THREE.Vector3(3.4, ground, 1.6), seed: 302 },
+    { sid: 'boardwalk', pos: new THREE.Vector3(-2.0, 2.01, 8.0), seed: 303 },
+    { sid: 'riverside', pos: new THREE.Vector3(3.6, ground, 2.0), seed: 304 },
+    { sid: 'village', pos: new THREE.Vector3(-2.8, ground, 3.2), seed: 305 },
+  ];
+  for (const s of spinnerScenes) {
+    if (s.sid !== id) continue;
+    push(createWindSpinner(mats, { pos: s.pos, seed: s.seed }), 'ground');
   }
 
   return (dt: number, elapsed: number) => {

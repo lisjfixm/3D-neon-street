@@ -151,6 +151,7 @@ export default function App() {
     setActiveScene(view.sceneId);
     setActivePreset(null);
     setActiveBookmarkId(view.id);
+    setSceneLoadError(false);
     controllerRef.current?.setActiveScene(view.sceneId, view);
   }, []);
 
