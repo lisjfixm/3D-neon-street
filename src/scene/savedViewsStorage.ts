@@ -1,7 +1,7 @@
 import { SCENE_CONFIGS, SavedCameraView, SceneId } from './types';
 
 const STORAGE_KEY = 'lowpoly-night-saved-views-v1';
-const MAX_SAVED_VIEWS = 48;
+export const MAX_SAVED_VIEWS = 48;
 
 function isValidVec3(value: unknown): value is [number, number, number] {
   return (

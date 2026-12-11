@@ -1,6 +1,7 @@
 {
-  "name": "低多邊形霓虹街景建模參考",
-  "description": "專為 3D 建模拆解打造的低多邊形獨立遊戲風格夜景街道場景，提供塊體比例、發光分佈、白模檢視與多機位透視參考。",
+  "name": "3D Neon Street v2.2 · 霓虹街景與廢棄設施 3D 探索工坊",
+  "version": "2.2.0",
+  "description": "互動式低多邊形與電影高模 3D 場景參考與探索工坊，涵蓋 24 處霓虹夜城與廢棄設施場景、精雕高模道具、自由漫遊／導演巡禮、3D 物件檢視器、氛圍導演與 48 地標夜鏡探索圖鑑。",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

@@ -296,7 +296,7 @@ export function createSteelDoorAssembly(
 
   // 3 cylindrical barrel hinges along left edge
   for (const hy of [0.32, 1.04, 1.76]) {
-    const hinge = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.09, 6), hm.steelDarkRack));
+    const hinge = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.09, 18), hm.steelDarkRack));
     hinge.position.set(0.01, hy, leafThick * 0.5 + 0.006);
     leafPivot.add(hinge);
   }
@@ -305,7 +305,7 @@ export function createSteelDoorAssembly(
   if (options.hangApron) {
     const hook = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.04, 0.055), hm.steelOxidized));
     hook.position.set(dw * 0.48, 1.62, leafThick * 0.5 + 0.028);
-    const strap = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.01, 5, 10, Math.PI), hm.apronWorn));
+    const strap = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.01, 12, 24, Math.PI), hm.apronWorn));
     strap.position.set(dw * 0.48, 1.54, leafThick * 0.5 + 0.045);
     const bib = tagMesh(
       new THREE.Mesh(createChamferedBoxGeometry(0.32, 0.78, 0.045, 0.015), hm.apronWorn),
@@ -360,7 +360,7 @@ export function createEnclosedTubeFixture(
   if (options.beamMat) {
     const bh = options.beamHeight ?? 2.3;
     const rb = options.beamRadiusBottom ?? 1.05;
-    const coneGeo = new THREE.CylinderGeometry(0.28, rb, bh, 12, 1, true);
+    const coneGeo = new THREE.CylinderGeometry(0.28, rb, bh, 28, 1, true);
     const beam = tagMesh(new THREE.Mesh(coneGeo, options.beamMat), { isOverlay: true });
     beam.position.y = -0.12 - bh * 0.5;
     beam.renderOrder = 4;
@@ -410,7 +410,7 @@ export function createCrtMonitorUnit(
 
   // Tiny control dials along lower right bezel (no text)
   for (let i = 0; i < 3; i++) {
-    const knob = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.01, 0.016, 6), hm.concreteDark));
+    const knob = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.01, 0.016, 18), hm.concreteDark));
     knob.rotation.x = Math.PI / 2;
     knob.position.set(w * 0.16 + i * 0.034, 0.035, d * 0.5 + 0.016);
     g.add(knob);
@@ -430,7 +430,7 @@ export function createCableConduitRun(
   withJunctionBox = false,
 ): THREE.Group {
   const g = new THREE.Group();
-  const pipeGeo = new THREE.CylinderGeometry(radius, radius, length, 6);
+  const pipeGeo = new THREE.CylinderGeometry(radius, radius, length, 18);
   if (axis === 'x') pipeGeo.rotateZ(Math.PI / 2);
   else if (axis === 'z') pipeGeo.rotateX(Math.PI / 2);
 
@@ -485,8 +485,8 @@ export function createWallVentGrille(hm: HorrorMaterialSuite, w = 0.48, h = 0.28
  */
 export function createFoldingMetalChair(hm: HorrorMaterialSuite): THREE.Group {
   const g = new THREE.Group();
-  const legGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.84, 6);
-  const rearLegGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.52, 6);
+  const legGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.84, 18);
+  const rearLegGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.52, 18);
 
   for (const sx of [-0.21, 0.21]) {
     // Tall front-to-backrest rail
@@ -541,16 +541,16 @@ export function createRecordBoard(hm: HorrorMaterialSuite, w = 0.24, h = 0.33): 
  */
 export function createTapeReel(hm: HorrorMaterialSuite, radius = 0.12): THREE.Group {
   const g = new THREE.Group();
-  const flangeGeo = new THREE.CylinderGeometry(radius, radius, 0.006, 12);
+  const flangeGeo = new THREE.CylinderGeometry(radius, radius, 0.006, 28);
   const bot = tagMesh(new THREE.Mesh(flangeGeo, hm.steelOxidized));
   bot.position.y = 0.003;
   const tapePack = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.78, radius * 0.78, 0.018, 12), hm.tapeSpoolDark),
+    new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.78, radius * 0.78, 0.018, 28), hm.tapeSpoolDark),
   );
   tapePack.position.y = 0.014;
   const top = tagMesh(new THREE.Mesh(flangeGeo, hm.steelOxidized));
   top.position.y = 0.024;
-  const hub = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.24, radius * 0.24, 0.028, 8), hm.concreteDark));
+  const hub = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.24, radius * 0.24, 0.028, 20), hm.concreteDark));
   hub.position.y = 0.014;
   g.add(bot, tapePack, top, hub);
   return g;
@@ -569,13 +569,13 @@ export function createSpecimenJar(
   const g = new THREE.Group();
 
   // Glass outer cylinder
-  const glass = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.98, height, 10), hm.jarGlass));
+  const glass = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.98, height, 24), hm.jarGlass));
   glass.position.y = height * 0.5;
   g.add(glass);
 
   // Murky translucent liquid fill
   const liquid = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.86, radius * 0.85, height * 0.78, 8), hm.liquidMurky),
+    new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.86, radius * 0.85, height * 0.78, 20), hm.liquidMurky),
   );
   liquid.position.y = height * 0.42;
   g.add(liquid);
@@ -592,13 +592,13 @@ export function createSpecimenJar(
 
   // Oxidized screw lid + blurred tape band
   const lid = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.94, radius * 0.94, 0.028, 10), hm.steelDarkRack),
+    new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.94, radius * 0.94, 0.028, 24), hm.steelDarkRack),
   );
   lid.position.y = height + 0.012;
   g.add(lid);
 
   const label = tagMesh(
-    new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.015, radius * 1.015, height * 0.22, 10, 1, true, -0.8, 1.6), hm.labelStripBlurred),
+    new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.015, radius * 1.015, height * 0.22, 24, 1, true, -0.8, 1.6), hm.labelStripBlurred),
   );
   label.position.y = height * 0.52;
   g.add(label);
@@ -611,15 +611,15 @@ export function createSpecimenJar(
  */
 export function createHeadphones(hm: HorrorMaterialSuite): THREE.Group {
   const g = new THREE.Group();
-  const band = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.011, 6, 12, Math.PI), hm.steelDarkRack));
+  const band = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.011, 16, 28, Math.PI), hm.steelDarkRack));
   band.position.y = 0.08;
   g.add(band);
 
   for (const sx of [-1, 1]) {
-    const cup = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.036, 8), hm.concreteDark));
+    const cup = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.036, 20), hm.concreteDark));
     cup.rotation.z = Math.PI / 2;
     cup.position.set(sx * 0.095, 0.068, 0);
-    const pad = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.016, 8), hm.rubberMatDark));
+    const pad = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.016, 20), hm.rubberMatDark));
     pad.rotation.z = Math.PI / 2;
     pad.position.set(sx * 0.075, 0.068, 0);
     g.add(cup, pad);

@@ -1,0 +1,12 @@
+# 3D Neon Street v2.2.0 Super Autonomous Upgrade — 10 Major Tasks × 10 Subtasks (100 Tasks)
+
+1. Subtle Bug Audit, Stability Fixes & Version Bump (v2.1.0 -> v2.2.0) [10 subtasks]
+2. Core High-Poly Model Upgrades (highPolyModels.ts) [10 subtasks]
+3. V2.2 New Sculpted 3D Hero Prop Library (10 new procedural hero models) [10 subtasks]
+4. V2.2 Modular Micro-Life Acts & 24-Scene Showcase Integration [10 subtasks]
+5. Interactive 3D Model Showcase Gallery (Live 3D Turntable Viewer for all 20 Hero Models) [10 subtasks]
+6. Photo Studio, Composition Guides & Live Lens Controls [10 subtasks]
+7. Speed-Scout Mini-Game Challenge & Expanded Exploration (16 Pure-SVG Badges) [10 subtasks]
+8. Uncluttered UI/UX Polish & Keyboard Accessibility [10 subtasks]
+9. Deep Inspection, Automated Testing & Runtime Verification [10 subtasks]
+10. Documentation, Final Polish & ZIP Packaging (3D-neon-street-v2.2.0.zip) [10 subtasks]

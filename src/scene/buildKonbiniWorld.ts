@@ -18,6 +18,28 @@ import { createSmallPlanterPot } from './microDetails';
 const SIDEWALK_Y = 0.22;
 
 /**
+ * Adds a dual-tier curved mesh pair: preserves the original low-poly mesh for V1 (`qualityTier: 'low'`)
+ * and attaches a co-located high-polygon twin for V2 (`qualityTier: 'high'`) with identical transform & flags.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...tagOptions, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...tagOptions, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Rainy night sky dome with deep blue-to-purple gradient & thin clouds.
  */
 function buildRainySky(mats: SceneMaterialLibrary): THREE.Group {
@@ -65,12 +87,25 @@ function buildRainySky(mats: SceneMaterialLibrary): THREE.Group {
  */
 function createUmbrellaPedestrian(mats: SceneMaterialLibrary): THREE.Group {
   const ped = createScalePedestrian(mats, false);
-  const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.92, 5), mats.metalPole));
-  pole.position.set(0.24, 1.24, 0.14);
-  const canopy = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.24, 7), mats.awningTeal));
-  canopy.position.set(0.24, 1.66, 0.14);
-  canopy.castShadow = true;
-  ped.add(pole, canopy);
+  addDualTierMesh(
+    ped,
+    new THREE.CylinderGeometry(0.015, 0.015, 0.92, 5),
+    new THREE.CylinderGeometry(0.015, 0.015, 0.92, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.set(0.24, 1.24, 0.14);
+    },
+  );
+  addDualTierMesh(
+    ped,
+    new THREE.ConeGeometry(0.56, 0.24, 7),
+    new THREE.ConeGeometry(0.56, 0.24, 28),
+    mats.awningTeal,
+    (m) => {
+      m.position.set(0.24, 1.66, 0.14);
+      m.castShadow = true;
+    },
+  );
   return ped;
 }
 
@@ -362,10 +397,16 @@ export function buildKonbiniWorld(
   uStand.add(rack);
   const uMats = [mats.awningMagenta, mats.awningTeal, mats.safetyYellow, mats.awningOchre];
   for (let u = 0; u < 4; u++) {
-    const umb = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.78, 6), uMats[u]));
-    umb.position.set(-0.2 + u * 0.13, 0.46, 0);
-    umb.rotation.z = (u - 1.5) * 0.08;
-    uStand.add(umb);
+    addDualTierMesh(
+      uStand,
+      new THREE.CylinderGeometry(0.035, 0.045, 0.78, 6),
+      new THREE.CylinderGeometry(0.035, 0.045, 0.78, 24),
+      uMats[u],
+      (m) => {
+        m.position.set(-0.2 + u * 0.13, 0.46, 0);
+        m.rotation.z = (u - 1.5) * 0.08;
+      },
+    );
   }
   propsGroup.add(uStand);
 
@@ -382,14 +423,27 @@ export function buildKonbiniWorld(
     leg.position.set(lx, 0.23, 0);
     busStop.add(leg);
   }
-  const signPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.85, 6), mats.metalPole));
-  signPole.position.set(-1.35, 1.42, 0.1);
-  const signDisc = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 8), mats.neonCyan), {
-    isEmissive: true,
-  });
-  signDisc.rotation.x = Math.PI / 2;
-  signDisc.position.set(-1.35, 2.7, 0.1);
-  busStop.add(bSeat, bBack, signPole, signDisc);
+  addDualTierMesh(
+    busStop,
+    new THREE.CylinderGeometry(0.045, 0.055, 2.85, 6),
+    new THREE.CylinderGeometry(0.045, 0.055, 2.85, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.set(-1.35, 1.42, 0.1);
+    },
+  );
+  addDualTierMesh(
+    busStop,
+    new THREE.CylinderGeometry(0.28, 0.28, 0.08, 8),
+    new THREE.CylinderGeometry(0.28, 0.28, 0.08, 32),
+    mats.neonCyan,
+    (m) => {
+      m.rotation.x = Math.PI / 2;
+      m.position.set(-1.35, 2.7, 0.1);
+    },
+    { isEmissive: true },
+  );
+  busStop.add(bSeat, bBack);
   addContactShadow(busStop, mats, 2.6, 1.1, 0.012);
   propsGroup.add(busStop);
 

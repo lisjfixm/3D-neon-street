@@ -16,6 +16,7 @@ import {
   CameraPresetId,
   DEFAULT_LAYER_VISIBILITY,
   DEFAULT_LIGHTING_SETTINGS,
+  InspectedObjectInfo,
   LayerVisibility,
   LightingSettings,
   QualityTier,
@@ -23,7 +24,9 @@ import {
   SCENE_CONFIGS,
   SceneController,
   SceneId,
+  SceneLayerName,
   TaggedMeshData,
+  TelemetrySnapshot,
   ViewMode,
   WorldSceneBundle,
 } from './types';
@@ -50,6 +53,13 @@ import {
 } from './customizerConfig';
 import { getSceneV2MoodConfig, resolveQualityVisibility } from './v2DetailRules';
 import { getCameraRigLimits, isHorrorInteriorSceneId } from './horrorSpecs';
+import {
+  CameraNavMode,
+  TourSpeed,
+  clampCameraNavPosition,
+  computeAutoTourPose,
+} from './cameraModes';
+import { ExplorationLandmark, getLandmarksForScene } from './explorationData';
 
 type WorldBuilderFn = (mats: SceneMaterialLibrary, isSoftwareGl: boolean) => WorldSceneBundle;
 
@@ -89,6 +99,14 @@ const _targetLook = new THREE.Vector3();
 const _captureEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _bgColor = new THREE.Color(0x0c1026);
 const _nightFog = new THREE.FogExp2(0x0c1026, 0.01);
+const _navForward = new THREE.Vector3();
+const _navRight = new THREE.Vector3();
+const _navMove = new THREE.Vector3();
+const _navOffset = new THREE.Vector3();
+const _rayNdc = new THREE.Vector2();
+const _inspectBox = new THREE.Box3();
+const _inspectSize = new THREE.Vector3();
+const _inspectCenter = new THREE.Vector3();
 
 // Reject malformed / non-finite pose vectors so a corrupt saved view cannot
 // push NaN into the camera or controls.
@@ -124,18 +142,26 @@ export interface CreateStreetSceneOptions {
   onContextRestored?: () => void;
   onWebGLError?: () => void;
   onSceneLoadError?: (sceneId: SceneId) => void;
+  onObjectInspected?: (info: InspectedObjectInfo | null) => void;
+  onLandmarkDiscovered?: (landmark: ExplorationLandmark) => void;
+  onAutoTourStopped?: () => void;
+  onSceneLoadingChange?: (loading: boolean) => void;
 }
 
 export function createStreetScene(options: CreateStreetSceneOptions): SceneController | null {
   const {
     container,
-    initialSceneId = 'gasstation',
+    initialSceneId = 'street',
     initialCustomizations,
     onCameraInteract,
     onContextLost,
     onContextRestored,
     onWebGLError,
     onSceneLoadError,
+    onObjectInspected,
+    onLandmarkDiscovered,
+    onAutoTourStopped,
+    onSceneLoadingChange,
   } = options;
 
   const isSoftwareGl = detectSoftwareWebGL();
@@ -514,6 +540,358 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   const clayFog = new THREE.FogExp2(0x1d2338, 0.0082);
   const lightmapFog = new THREE.FogExp2(0x060814, 0.01);
 
+  // =========================================================================
+  // V2.1 INTERACTIVE SYSTEMS: WALK/FLY, AUTO-TOUR, INSPECTOR, BEACONS, RAIN, TELEMETRY
+  // =========================================================================
+  let cameraNavMode: CameraNavMode = 'orbit';
+  let autoTourActive = false;
+  let tourSpeed: TourSpeed = 1;
+  let tourTime = 0;
+  let inspectMode = false;
+  let inspectedLayer: SceneLayerName | 'detail' | null = null;
+  let explorationOverlayActive = false;
+  let discoveredLandmarkSet = new Set<string>();
+  let telemetryFps = 60;
+  const pressedNavKeys = new Set<string>();
+  const raycaster = new THREE.Raycaster();
+
+  // Cyan bounding-box highlight for 3D Object Inspector
+  const inspectBoxHelper = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(0x22d3ee));
+  inspectBoxHelper.visible = false;
+  inspectBoxHelper.renderOrder = 20;
+  scene.add(inspectBoxHelper);
+
+  // Diegetic 3D Exploration Beacons
+  const beaconGroup = new THREE.Group();
+  beaconGroup.name = 'v21ExplorationBeacons';
+  beaconGroup.visible = false;
+  scene.add(beaconGroup);
+
+  const beaconCrystalGeo = new THREE.OctahedronGeometry(0.24, 0);
+  const beaconRingGeo = new THREE.RingGeometry(0.32, 0.42, 24);
+  beaconRingGeo.rotateX(-Math.PI / 2);
+  const beaconMatUndiscovered = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.92,
+    depthTest: false,
+  });
+  const beaconMatDiscovered = new THREE.MeshBasicMaterial({
+    color: 0x34d399,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.45,
+    depthTest: false,
+  });
+  const beaconRingMatUndiscovered = new THREE.MeshBasicMaterial({
+    color: 0x22d3ee,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  });
+  const beaconRingMatDiscovered = new THREE.MeshBasicMaterial({
+    color: 0x34d399,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
+  });
+
+  interface BeaconEntry {
+    landmark: ExplorationLandmark;
+    crystal: THREE.Mesh;
+    ring: THREE.Mesh;
+    baseY: number;
+    phase: number;
+  }
+  const activeBeacons: BeaconEntry[] = [];
+
+  function rebuildBeaconsForActiveScene() {
+    beaconGroup.clear();
+    activeBeacons.length = 0;
+    const landmarks = getLandmarksForScene(activeSceneId);
+    const isHorror = isHorrorInteriorSceneId(activeSceneId);
+    const scale = isHorror ? 0.55 : 1.0;
+
+    for (let i = 0; i < landmarks.length; i++) {
+      const lm = landmarks[i];
+      const discovered = discoveredLandmarkSet.has(lm.id);
+      const crystal = new THREE.Mesh(
+        beaconCrystalGeo,
+        discovered ? beaconMatDiscovered : beaconMatUndiscovered,
+      );
+      crystal.position.set(lm.position[0], lm.position[1], lm.position[2]);
+      crystal.scale.setScalar(discovered ? scale * 0.72 : scale);
+      crystal.renderOrder = 22;
+      crystal.userData = { v21LandmarkId: lm.id };
+      beaconGroup.add(crystal);
+
+      const ring = new THREE.Mesh(
+        beaconRingGeo,
+        discovered ? beaconRingMatDiscovered : beaconRingMatUndiscovered,
+      );
+      ring.position.set(lm.position[0], Math.max(0.06, lm.position[1] - 0.5 * scale), lm.position[2]);
+      ring.scale.setScalar(scale);
+      ring.renderOrder = 21;
+      ring.userData = { v21LandmarkId: lm.id };
+      beaconGroup.add(ring);
+
+      activeBeacons.push({
+        landmark: lm,
+        crystal,
+        ring,
+        baseY: lm.position[1],
+        phase: i * 1.9,
+      });
+    }
+    beaconGroup.visible = explorationOverlayActive;
+  }
+
+  // Dynamic Procedural Rain Streaks for outdoor scenes
+  const RAIN_COUNT = 260;
+  const rainPositions = new Float32Array(RAIN_COUNT * 6);
+  const rainSpeeds = new Float32Array(RAIN_COUNT);
+  const rainLocalX = new Float32Array(RAIN_COUNT);
+  const rainLocalY = new Float32Array(RAIN_COUNT);
+  const rainLocalZ = new Float32Array(RAIN_COUNT);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    rainLocalX[i] = (((i * 73) % 997) / 997 - 0.5) * 34;
+    rainLocalY[i] = (((i * 191) % 991) / 991) * 18;
+    rainLocalZ[i] = (((i * 317) % 983) / 983 - 0.5) * 34;
+    rainSpeeds[i] = 11 + ((i * 29) % 7);
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  const rainPosAttr = new THREE.BufferAttribute(rainPositions, 3);
+  rainGeo.setAttribute('position', rainPosAttr);
+  const rainMat = new THREE.LineBasicMaterial({
+    color: 0xa5d8ff,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+  });
+  const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+  rainLines.frustumCulled = false;
+  rainLines.visible = false;
+  scene.add(rainLines);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    const b = i * 6;
+    rainPositions[b] = rainLocalX[i];
+    rainPositions[b + 1] = rainLocalY[i];
+    rainPositions[b + 2] = rainLocalZ[i];
+    rainPositions[b + 3] = rainLocalX[i] - 0.06;
+    rainPositions[b + 4] = rainLocalY[i] - 0.45;
+    rainPositions[b + 5] = rainLocalZ[i] + 0.03;
+  }
+  rainPosAttr.needsUpdate = true;
+
+  function updateRainOverlay(dt: number) {
+    const intensity = currentLighting.rainIntensity ?? 0;
+    const shouldShow =
+      !isHorrorInteriorSceneId(activeSceneId) &&
+      currentViewMode !== 'clay' &&
+      intensity > 0.04;
+    rainLines.visible = shouldShow;
+    if (!shouldShow) return;
+
+    rainMat.opacity = THREE.MathUtils.clamp(intensity * 0.34, 0.04, 0.36);
+    const cx = controls.target.x;
+    const cz = controls.target.z;
+    const streakLen = 0.35 + intensity * 0.45;
+    const speedScale = 0.85 + intensity * 0.65;
+
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      let y = rainLocalY[i] - rainSpeeds[i] * speedScale * dt;
+      if (y < 0) y += 18;
+      rainLocalY[i] = y;
+      const x = cx + rainLocalX[i];
+      const z = cz + rainLocalZ[i];
+      const base = i * 6;
+      rainPositions[base] = x;
+      rainPositions[base + 1] = y;
+      rainPositions[base + 2] = z;
+      rainPositions[base + 3] = x - 0.06;
+      rainPositions[base + 4] = y - streakLen;
+      rainPositions[base + 5] = z + 0.03;
+    }
+    rainPosAttr.needsUpdate = true;
+  }
+
+  function resolveLayerNameForObject(obj: THREE.Object3D, world: WorldSceneBundle): SceneLayerName | 'detail' {
+    let cur: THREE.Object3D | null = obj;
+    while (cur) {
+      if (cur === world.focalGroup) return 'focal';
+      if (cur === world.surroundGroup) return 'surround';
+      if (cur === world.groundGroup) return 'ground';
+      if (cur === world.propsGroup) return 'props';
+      if (cur === world.highDetailGroup) return 'detail';
+      cur = cur.parent;
+    }
+    return 'props';
+  }
+
+  function buildInspectedInfo(mesh: THREE.Mesh, world: WorldSceneBundle): InspectedObjectInfo {
+    const geom = mesh.geometry;
+    const posAttr = geom.getAttribute('position');
+    const vertices = posAttr ? posAttr.count : 0;
+    const index = geom.getIndex();
+    const triangles = index ? Math.floor(index.count / 3) : Math.floor(vertices / 3);
+
+    _inspectBox.setFromObject(mesh);
+    _inspectBox.getSize(_inspectSize);
+    _inspectBox.getCenter(_inspectCenter);
+    const radius = Math.max(0.25, _inspectSize.length() * 0.5);
+
+    const matCandidate = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const stdMat = matCandidate as THREE.MeshStandardMaterial | undefined;
+    const materialType = matCandidate ? matCandidate.type.replace(/^Mesh/, '') : 'StandardMaterial';
+    const roughness =
+      stdMat && typeof stdMat.roughness === 'number' ? Math.round(stdMat.roughness * 100) / 100 : null;
+    const metalness =
+      stdMat && typeof stdMat.metalness === 'number' ? Math.round(stdMat.metalness * 100) / 100 : null;
+    const isEmissive = Boolean(
+      mesh.userData?.isEmissive ||
+        (stdMat && stdMat.emissive && stdMat.emissiveIntensity > 0.15 && stdMat.emissive.getHex() !== 0),
+    );
+
+    const layer = resolveLayerNameForObject(mesh, world);
+    let readableName = mesh.name || mesh.parent?.name || '';
+    if (!readableName) {
+      const layerFallback: Record<SceneLayerName | 'detail', string> = {
+        focal: '核心建築量體',
+        surround: '周邊街廓結構',
+        ground: '地面與道路層',
+        props: '街道細節道具',
+        detail: 'V2 高模精雕組件',
+      };
+      readableName = layerFallback[layer];
+    }
+
+    inspectedLayer = layer;
+    inspectBoxHelper.box.copy(_inspectBox);
+    inspectBoxHelper.visible = true;
+    requestRender();
+
+    return {
+      name: readableName,
+      layer,
+      triangles,
+      vertices,
+      dimensions: [
+        Math.round(_inspectSize.x * 100) / 100,
+        Math.round(_inspectSize.y * 100) / 100,
+        Math.round(_inspectSize.z * 100) / 100,
+      ],
+      materialType,
+      roughness,
+      metalness,
+      isEmissive,
+      center: [
+        Math.round(_inspectCenter.x * 100) / 100,
+        Math.round(_inspectCenter.y * 100) / 100,
+        Math.round(_inspectCenter.z * 100) / 100,
+      ],
+      radius,
+    };
+  }
+
+  let pointerDownX = 0;
+  let pointerDownY = 0;
+  const handleCanvasPointerDown = (e: PointerEvent) => {
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+  };
+  const handleCanvasPointerUp = (e: PointerEvent) => {
+    if (disposed || e.button !== 0) return;
+    if (!inspectMode && !explorationOverlayActive) return;
+    const dist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+    if (dist > 6) return;
+
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    _rayNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    _rayNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(_rayNdc, camera);
+
+    // 1. Prioritize clickable 3D Exploration Beacons when overlay is enabled
+    if (explorationOverlayActive && activeBeacons.length > 0) {
+      const beaconHits = raycaster.intersectObjects(beaconGroup.children, false);
+      if (beaconHits.length > 0) {
+        const lmId = beaconHits[0].object.userData?.v21LandmarkId as string | undefined;
+        const found = activeBeacons.find((b) => b.landmark.id === lmId);
+        if (found) {
+          onLandmarkDiscovered?.(found.landmark);
+          return;
+        }
+      }
+    }
+
+    // 2. 3D Object Inspector raycast against active world meshes
+    if (!inspectMode) return;
+    const activeWorld = worlds[activeSceneId];
+    if (!activeWorld) return;
+    const roots: THREE.Object3D[] = [
+      activeWorld.focalGroup,
+      activeWorld.propsGroup,
+      activeWorld.surroundGroup,
+      activeWorld.groundGroup,
+    ];
+    if (activeWorld.highDetailGroup && activeWorld.highDetailGroup.visible) {
+      roots.push(activeWorld.highDetailGroup);
+    }
+    const hits = raycaster.intersectObjects(roots, true);
+    for (let i = 0; i < hits.length; i++) {
+      const obj = hits[i].object;
+      if (!(obj instanceof THREE.Mesh)) continue;
+      if (!obj.visible) continue;
+      if (obj.userData?.isReflection || obj.userData?.isOverlay) continue;
+      const info = buildInspectedInfo(obj, activeWorld);
+      onObjectInspected?.(info);
+      return;
+    }
+    clearInspection();
+  };
+  renderer.domElement.addEventListener('pointerdown', handleCanvasPointerDown);
+  renderer.domElement.addEventListener('pointerup', handleCanvasPointerUp);
+
+  const isNavCode = (code: string) =>
+    code === 'KeyW' ||
+    code === 'KeyA' ||
+    code === 'KeyS' ||
+    code === 'KeyD' ||
+    code === 'KeyE' ||
+    code === 'KeyC' ||
+    code === 'ShiftLeft' ||
+    code === 'ShiftRight';
+
+  const handleNavKeyDown = (e: KeyboardEvent) => {
+    if (cameraNavMode === 'orbit') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (isNavCode(e.code)) {
+      pressedNavKeys.add(e.code);
+      if (autoTourActive) {
+        autoTourActive = false;
+        onAutoTourStopped?.();
+      }
+      transitioning = false;
+      requestRender();
+    }
+  };
+  const handleNavKeyUp = (e: KeyboardEvent) => {
+    if (pressedNavKeys.has(e.code)) {
+      pressedNavKeys.delete(e.code);
+    }
+  };
+  const handleWindowBlur = () => {
+    pressedNavKeys.clear();
+  };
+  window.addEventListener('keydown', handleNavKeyDown);
+  window.addEventListener('keyup', handleNavKeyUp);
+  window.addEventListener('blur', handleWindowBlur);
+
   function applyEffectiveDpr(nextDpr: number) {
     const clamped = Math.round(THREE.MathUtils.clamp(nextDpr, 1, getMaxTargetDpr(currentQuality)) * 4) / 4;
     if (Math.abs(clamped - currentDpr) < 0.05) return;
@@ -593,6 +971,11 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
       let needsNextFrame = false;
       const activeWorld = worlds[activeSceneId];
 
+      if (rawMs > 1 && rawMs < 500) {
+        const instFps = 1000 / rawMs;
+        telemetryFps = telemetryFps * 0.88 + instFps * 0.12;
+      }
+
       if (activeWorld && animationPlaying && !document.hidden) {
         simTime += dt;
         mats.updateShaders(simTime);
@@ -601,6 +984,30 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
         if (isCustomizableSceneId(activeSceneId)) {
           customHandles[activeSceneId]?.update(dt, simTime, currentLighting);
         }
+        updateRainOverlay(dt);
+
+        if (explorationOverlayActive && activeBeacons.length > 0) {
+          for (let i = 0; i < activeBeacons.length; i++) {
+            const b = activeBeacons[i];
+            b.crystal.position.y = b.baseY + Math.sin(simTime * 2.4 + b.phase) * 0.12;
+            b.crystal.rotation.y = simTime * 1.3 + b.phase;
+            const pulse = 1 + Math.sin(simTime * 3.1 + b.phase) * 0.14;
+            b.ring.scale.setScalar((isHorrorInteriorSceneId(activeSceneId) ? 0.55 : 1) * pulse);
+          }
+        }
+
+        if (autoTourActive && !transitioning) {
+          tourTime += dt;
+          const pose = computeAutoTourPose(activeSceneId, tourTime, tourSpeed);
+          const tourLambda = 3.2;
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, pose.position[0], tourLambda, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, pose.position[1], tourLambda, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, pose.position[2], tourLambda, dt);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, pose.target[0], tourLambda, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, pose.target[1], tourLambda, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, pose.target[2], tourLambda, dt);
+        }
+
         needsNextFrame = true;
 
         // Smooth adaptive resolution scaling on GPU during continuous playback
@@ -669,6 +1076,54 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
         }
       }
 
+      if (cameraNavMode !== 'orbit' && pressedNavKeys.size > 0) {
+        const sprint = pressedNavKeys.has('ShiftLeft') || pressedNavKeys.has('ShiftRight') ? 2.1 : 1.0;
+        const baseSpeed = isHorrorInteriorSceneId(activeSceneId) ? 2.2 : 6.4;
+        const moveDist = baseSpeed * sprint * dt;
+
+        camera.getWorldDirection(_navForward);
+        if (cameraNavMode === 'walk') {
+          _navForward.y = 0;
+        }
+        if (_navForward.lengthSq() > 1e-6) _navForward.normalize();
+        _navRight.crossVectors(_navForward, camera.up).normalize();
+        _navMove.set(0, 0, 0);
+
+        if (pressedNavKeys.has('KeyW')) _navMove.addScaledVector(_navForward, moveDist);
+        if (pressedNavKeys.has('KeyS')) _navMove.addScaledVector(_navForward, -moveDist);
+        if (pressedNavKeys.has('KeyD')) _navMove.addScaledVector(_navRight, moveDist);
+        if (pressedNavKeys.has('KeyA')) _navMove.addScaledVector(_navRight, -moveDist);
+        if (cameraNavMode === 'fly') {
+          if (pressedNavKeys.has('KeyE')) _navMove.y += moveDist;
+          if (pressedNavKeys.has('KeyC')) _navMove.y -= moveDist;
+        }
+
+        if (_navMove.lengthSq() > 1e-8) {
+          _navOffset.subVectors(controls.target, camera.position);
+          const nextPos = clampCameraNavPosition(
+            activeSceneId,
+            cameraNavMode,
+            camera.position.x + _navMove.x,
+            camera.position.y + _navMove.y,
+            camera.position.z + _navMove.z,
+          );
+          camera.position.set(nextPos.x, nextPos.y, nextPos.z);
+          controls.target.copy(camera.position).add(_navOffset);
+          needsNextFrame = true;
+
+          // Auto-discover nearby beacons while walking/flying
+          if (explorationOverlayActive && activeBeacons.length > 0) {
+            for (let i = 0; i < activeBeacons.length; i++) {
+              const b = activeBeacons[i];
+              if (discoveredLandmarkSet.has(b.landmark.id)) continue;
+              if (camera.position.distanceTo(b.crystal.position) < 2.4) {
+                onLandmarkDiscovered?.(b.landmark);
+              }
+            }
+          }
+        }
+      }
+
       const controlsChanged = controls.update();
       if (controlsChanged && !isSoftwareGl) {
         needsNextFrame = true;
@@ -690,6 +1145,10 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
   const onControlStart = () => {
     transitioning = false;
+    if (autoTourActive) {
+      autoTourActive = false;
+      onAutoTourStopped?.();
+    }
     onCameraInteract?.();
   };
   const onControlChange = () => {
@@ -973,20 +1432,24 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
       if (isHigh && !isHorror) {
         _nightFog.color.multiplyScalar(0.88);
       }
-      _nightFog.density = activeWorld.nightFogDensity * (mood ? mood.fogDensityScale : 1.0);
+      const fogScale = currentLighting.fogScale ?? 1.0;
+      const exposureScale = currentLighting.exposureScale ?? 1.0;
+      _nightFog.density =
+        activeWorld.nightFogDensity * (mood ? mood.fogDensityScale : 1.0) * fogScale;
       scene.fog = _nightFog;
 
       const envQualityBoost = mood ? mood.envBoost : 1.0;
       const baseEnvIntensity = isHorror ? (isWire ? 0.14 : 0.1) : isWire ? 0.18 : 0.28;
       scene.environmentIntensity =
         baseEnvIntensity * envQualityBoost * currentLighting.ambientIntensity;
-      renderer.toneMappingExposure = isWire
+      const baseExposure = isWire
         ? 0.85
         : mood
           ? mood.exposure
           : isHorror
             ? 0.92
             : 0.93;
+      renderer.toneMappingExposure = THREE.MathUtils.clamp(baseExposure * exposureScale, 0.4, 1.85);
       if (bloomPass) {
         const baseBloom = isWire ? activeWorld.bloomStrength * 0.65 : activeWorld.bloomStrength;
         const v2BloomScale = mood ? mood.bloomMultiplier : 1.0;
@@ -1029,6 +1492,11 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     applyGlobalAtmosphere(currentViewMode);
     applyWorldLighting(world);
     applyWorldViewMode(world, currentViewMode);
+    inspectBoxHelper.visible = false;
+    onObjectInspected?.(null);
+    tourTime = 0;
+    rebuildBeaconsForActiveScene();
+    updateRainOverlay(0);
 
     if (isFirstBoot && !isSoftwareGl) {
       mats.updateShaders(0);
@@ -1070,6 +1538,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
     // Async code-split chunk load (race-safe via sceneLoadToken)
     loadingSceneIds.add(sceneId);
+    onSceneLoadingChange?.(true);
     WORLD_LOADERS[sceneId]()
       .then((builder) => {
         if (disposed) return;
@@ -1084,6 +1553,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
         const world = worlds[sceneId] ?? constructWorld(sceneId, builder);
         const pending = pendingPoseByScene.get(sceneId);
         pendingPoseByScene.delete(sceneId);
+        onSceneLoadingChange?.(false);
         activateLoadedWorld(sceneId, world, pending, isFirstBoot);
       })
       .catch((err) => {
@@ -1094,6 +1564,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
           return;
         }
         // Otherwise this is a real chunk network/parse failure: surface it so the UI can retry.
+        onSceneLoadingChange?.(false);
         console.error(`[scene] failed to load ${sceneId}`, err);
         onSceneLoadError?.(sceneId);
       });
@@ -1132,6 +1603,9 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
   function setLayerVisibility(next: LayerVisibility) {
     currentLayers = { ...next };
+    if (inspectedLayer && inspectedLayer !== 'detail' && !next[inspectedLayer]) {
+      clearInspection();
+    }
     const activeWorld = worlds[activeSceneId];
     if (activeWorld) {
       syncWorldLayers(activeWorld);
@@ -1145,7 +1619,19 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
       keyLightIntensity: THREE.MathUtils.clamp(next.keyLightIntensity, 0, 2),
       neonGlowIntensity: THREE.MathUtils.clamp(next.neonGlowIntensity, 0, 2),
       flickerIntensity: THREE.MathUtils.clamp(next.flickerIntensity ?? 0, 0, 1),
+      fogScale: THREE.MathUtils.clamp(next.fogScale ?? currentLighting.fogScale ?? 1, 0.2, 2.5),
+      exposureScale: THREE.MathUtils.clamp(
+        next.exposureScale ?? currentLighting.exposureScale ?? 1,
+        0.5,
+        1.6,
+      ),
+      rainIntensity: THREE.MathUtils.clamp(
+        next.rainIntensity ?? currentLighting.rainIntensity ?? 0.2,
+        0,
+        1,
+      ),
     };
+    updateRainOverlay(0);
     mats.setNeonGlowScale(currentLighting.neonGlowIntensity);
     mats.setNeonFlicker(currentLighting.flickerIntensity);
     applyGlobalAtmosphere(currentViewMode);
@@ -1212,15 +1698,17 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
   function setCameraPreset(presetId: CameraPresetId, instant = false) {
     const preset = SCENE_CONFIGS[activeSceneId].presets[presetId];
     if (!preset) return;
-    setCameraPose(
-      {
-        position: preset.position,
-        target: preset.target,
-        rotation: [0, 0, 0],
-        fov: preset.fov,
-      },
-      instant,
-    );
+    const pose: CameraPose = {
+      position: preset.position,
+      target: preset.target,
+      rotation: [0, 0, 0],
+      fov: preset.fov,
+    };
+    if (!worlds[activeSceneId] && loadingSceneIds.has(activeSceneId)) {
+      pendingPoseByScene.set(activeSceneId, pose);
+      return;
+    }
+    setCameraPose(pose, instant);
   }
 
   function setActiveScene(sceneId: SceneId, initialPose?: CameraPose) {
@@ -1265,6 +1753,126 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     }
   }
 
+  function setCameraNavMode(mode: CameraNavMode) {
+    cameraNavMode = mode;
+    pressedNavKeys.clear();
+    if (mode === 'walk' || mode === 'fly') {
+      camera.getWorldDirection(_navForward);
+      if (mode === 'walk') _navForward.y = 0;
+      if (_navForward.lengthSq() < 1e-5) _navForward.set(0, 0, -1);
+      _navForward.normalize();
+      const clamped = clampCameraNavPosition(
+        activeSceneId,
+        mode,
+        camera.position.x,
+        mode === 'walk' ? 1.68 : camera.position.y,
+        camera.position.z,
+      );
+      const lookDist = isHorrorInteriorSceneId(activeSceneId) ? 1.1 : 1.8;
+      setCameraPose(
+        {
+          position: [clamped.x, clamped.y, clamped.z],
+          target: [
+            clamped.x + _navForward.x * lookDist,
+            clamped.y + _navForward.y * lookDist,
+            clamped.z + _navForward.z * lookDist,
+          ],
+          rotation: [0, 0, 0],
+          fov: camera.fov,
+        },
+        false,
+      );
+    }
+    requestRender();
+  }
+
+  function setCameraFov(fov: number) {
+    if (!Number.isFinite(fov)) return;
+    targetFov = THREE.MathUtils.clamp(fov, 24, 85);
+    camera.fov = targetFov;
+    camera.updateProjectionMatrix();
+    requestRender();
+  }
+
+  function setAutoTour(active: boolean) {
+    autoTourActive = active;
+    if (active) {
+      transitioning = false;
+      lastTime = performance.now();
+      requestRender();
+    }
+  }
+
+  function setTourSpeed(speed: TourSpeed) {
+    tourSpeed = speed;
+  }
+
+  function setInspectMode(active: boolean) {
+    inspectMode = active;
+    renderer.domElement.style.cursor = active ? 'crosshair' : '';
+    if (!active) {
+      clearInspection();
+    }
+  }
+
+  function clearInspection() {
+    inspectedLayer = null;
+    inspectBoxHelper.visible = false;
+    onObjectInspected?.(null);
+    requestRender();
+  }
+
+  function focusOnPoint(point: [number, number, number], distance = 4.2) {
+    const isHorror = isHorrorInteriorSceneId(activeSceneId);
+    const d = isHorror ? Math.min(distance, 1.8) : Math.max(2.4, Math.min(distance, 12));
+    const offsetDir = _navOffset.subVectors(camera.position, controls.target);
+    if (offsetDir.lengthSq() < 1e-4) offsetDir.set(-0.6, 0.45, 0.8);
+    offsetDir.normalize();
+    const rawX = point[0] + offsetDir.x * d;
+    const rawY = Math.max(isHorror ? 1.4 : 1.5, point[1] + Math.max(0.25, offsetDir.y) * d * 0.65);
+    const rawZ = point[2] + offsetDir.z * d;
+    const clamped = clampCameraNavPosition(activeSceneId, 'fly', rawX, rawY, rawZ);
+    if (autoTourActive) {
+      autoTourActive = false;
+      onAutoTourStopped?.();
+    }
+    setCameraPose(
+      {
+        position: [clamped.x, clamped.y, clamped.z],
+        target: [point[0], point[1], point[2]],
+        rotation: [0, 0, 0],
+        fov: isHorror ? 44 : 46,
+      },
+      false,
+    );
+  }
+
+  function setExplorationOverlay(active: boolean, discoveredIds: readonly string[]) {
+    explorationOverlayActive = active;
+    discoveredLandmarkSet = new Set(discoveredIds);
+    rebuildBeaconsForActiveScene();
+    requestRender();
+  }
+
+  function getTelemetry(): TelemetrySnapshot {
+    const r = (n: number) => Math.round(n * 10) / 10;
+    const dx = controls.target.x - camera.position.x;
+    const dz = controls.target.z - camera.position.z;
+    const rawYaw = (Math.atan2(dx, -dz) * 180) / Math.PI;
+    const yawDeg = ((Math.round(rawYaw) % 360) + 360) % 360;
+    return {
+      fps: Math.max(1, Math.round(telemetryFps)),
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      cameraPos: [r(camera.position.x), r(camera.position.y), r(camera.position.z)],
+      fov: Math.round(camera.fov),
+      yawDeg,
+      altitude: r(camera.position.y),
+    };
+  }
+
   function dispose() {
     disposed = true;
     cancelAnimationFrame(rafId);
@@ -1280,6 +1888,25 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     controls.dispose();
     renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
+    renderer.domElement.removeEventListener('pointerdown', handleCanvasPointerDown);
+    renderer.domElement.removeEventListener('pointerup', handleCanvasPointerUp);
+    window.removeEventListener('keydown', handleNavKeyDown);
+    window.removeEventListener('keyup', handleNavKeyUp);
+    window.removeEventListener('blur', handleWindowBlur);
+    pressedNavKeys.clear();
+    scene.remove(inspectBoxHelper);
+    inspectBoxHelper.dispose();
+    scene.remove(beaconGroup);
+    beaconGroup.clear();
+    beaconCrystalGeo.dispose();
+    beaconRingGeo.dispose();
+    beaconMatUndiscovered.dispose();
+    beaconMatDiscovered.dispose();
+    beaconRingMatUndiscovered.dispose();
+    beaconRingMatDiscovered.dispose();
+    scene.remove(rainLines);
+    rainGeo.dispose();
+    rainMat.dispose();
 
     // Drop all in-flight scene bookkeeping so a late async chunk callback cannot
     // observe half-loaded state after teardown.
@@ -1337,6 +1964,15 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
     setAnimationPlaying,
     resetCamera,
     captureScreenshot,
+    setCameraNavMode,
+    setAutoTour,
+    setTourSpeed,
+    setInspectMode,
+    clearInspection,
+    focusOnPoint,
+    setExplorationOverlay,
+    setCameraFov,
+    getTelemetry,
     dispose,
   };
 }

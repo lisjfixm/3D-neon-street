@@ -15,6 +15,42 @@ import { createSmallPlanterPot } from './microDetails';
 const DECK_Y = 2.0;
 const WALKWAY_W = 6.2;
 
+type DualTierTagOptions = {
+  isEmissive?: boolean;
+  isReflection?: boolean;
+  isSky?: boolean;
+  isOverlay?: boolean;
+};
+
+/**
+ * Adds a Version 1 low-poly curved mesh (`qualityTier: 'low'`) paired with a
+ * co-located Version 2 cinema-grade high-poly twin (`qualityTier: 'high'`)
+ * sharing identical transform, material, shadow flags, and parent group.
+ */
+function addDualTierCurvedMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions: DualTierTagOptions = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), {
+    ...tagOptions,
+    qualityTier: 'low',
+  });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), {
+    ...tagOptions,
+    qualityTier: 'high',
+  });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
 /**
  * Deep blue-to-purple coastal night sky with stars, high round moon, thin clouds, and gliding seabirds.
  */
@@ -296,30 +332,54 @@ function createSmallLighthouse(mats: SceneMaterialLibrary): {
 } {
   const group = new THREE.Group();
 
-  // Octagonal stone base plinth
-  const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.95, 2.2, 8), mats.stoneEmbankment));
-  base.position.y = 1.1;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  group.add(base);
+  // Octagonal stone base plinth (cylindrical high-poly twin in V2)
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(2.5, 2.95, 2.2, 8),
+    new THREE.CylinderGeometry(2.5, 2.95, 2.2, 32),
+    mats.stoneEmbankment,
+    (m) => {
+      m.position.y = 1.1;
+      m.castShadow = true;
+      m.receiveShadow = true;
+    },
+  );
 
   // Lower dark tower shaft
-  const shaftLower = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.28, 4.2, 8), mats.wallDarkB));
-  shaftLower.position.y = 4.25;
-  shaftLower.castShadow = true;
-  group.add(shaftLower);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(1.85, 2.28, 4.2, 8),
+    new THREE.CylinderGeometry(1.85, 2.28, 4.2, 32),
+    mats.wallDarkB,
+    (m) => {
+      m.position.y = 4.25;
+      m.castShadow = true;
+    },
+  );
 
   // Mid light contrast band (classic architectural block cue)
-  const band = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.68, 1.85, 1.5, 8), mats.concreteLight));
-  band.position.y = 7.05;
-  band.castShadow = true;
-  group.add(band);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(1.68, 1.85, 1.5, 8),
+    new THREE.CylinderGeometry(1.68, 1.85, 1.5, 32),
+    mats.concreteLight,
+    (m) => {
+      m.position.y = 7.05;
+      m.castShadow = true;
+    },
+  );
 
   // Upper shaft
-  const shaftUpper = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.68, 2.1, 8), mats.wallDarkB));
-  shaftUpper.position.y = 8.8;
-  shaftUpper.castShadow = true;
-  group.add(shaftUpper);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(1.48, 1.68, 2.1, 8),
+    new THREE.CylinderGeometry(1.48, 1.68, 2.1, 32),
+    mats.wallDarkB,
+    (m) => {
+      m.position.y = 8.8;
+      m.castShadow = true;
+    },
+  );
 
   // Door block (height > person)
   const door = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.1, 0.35), mats.woodBrown));
@@ -336,9 +396,15 @@ function createSmallLighthouse(mats: SceneMaterialLibrary): {
   }
 
   // Observation gallery deck & slim metal railing
-  const gallery = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.72, 0.36, 8), mats.stoneEmbankmentDark));
-  gallery.position.y = 10.0;
-  group.add(gallery);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(2.1, 1.72, 0.36, 8),
+    new THREE.CylinderGeometry(2.1, 1.72, 0.36, 32),
+    mats.stoneEmbankmentDark,
+    (m) => {
+      m.position.y = 10.0;
+    },
+  );
 
   for (let i = 0; i < 8; i++) {
     const ang = (i / 8) * Math.PI * 2;
@@ -346,17 +412,28 @@ function createSmallLighthouse(mats: SceneMaterialLibrary): {
     post.position.set(Math.cos(ang) * 1.92, 10.56, Math.sin(ang) * 1.92);
     group.add(post);
   }
-  const railRing = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.045, 5, 8), mats.metalPole));
-  railRing.rotation.x = Math.PI / 2;
-  railRing.position.y = 10.95;
-  group.add(railRing);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TorusGeometry(1.92, 0.045, 5, 8),
+    new THREE.TorusGeometry(1.92, 0.045, 16, 36),
+    mats.metalPole,
+    (m) => {
+      m.rotation.x = Math.PI / 2;
+      m.position.y = 10.95;
+    },
+  );
 
   // Glowing top lantern room
-  const lanternCore = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 1.45, 8), mats.warmWhiteGlow), {
-    isEmissive: true,
-  });
-  lanternCore.position.y = 10.9;
-  group.add(lanternCore);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(1.02, 1.02, 1.45, 8),
+    new THREE.CylinderGeometry(1.02, 1.02, 1.45, 32),
+    mats.warmWhiteGlow,
+    (m) => {
+      m.position.y = 10.9;
+    },
+    { isEmissive: true },
+  );
 
   // Dark mullions around lantern
   for (let i = 0; i < 4; i++) {
@@ -367,21 +444,36 @@ function createSmallLighthouse(mats: SceneMaterialLibrary): {
   }
 
   // Conical roof & finial
-  const cap = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(1.42, 1.35, 8), mats.roofDark));
-  cap.position.y = 12.28;
-  group.add(cap);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.ConeGeometry(1.42, 1.35, 8),
+    new THREE.ConeGeometry(1.42, 1.35, 28),
+    mats.roofDark,
+    (m) => {
+      m.position.y = 12.28;
+    },
+  );
 
-  const finial = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.85, 5), mats.metalPole));
-  finial.position.y = 13.3;
-  group.add(finial);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.04, 0.08, 0.85, 5),
+    new THREE.CylinderGeometry(0.04, 0.08, 0.85, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.y = 13.3;
+    },
+  );
 
   // Soft sweeping beacon glow cones
   const beaconGroup = new THREE.Group();
   beaconGroup.userData.isDynamic = true;
   beaconGroup.position.set(0, 10.95, 0);
-  const beamGeo = new THREE.ConeGeometry(2.6, 15.0, 10, 1, true);
-  beamGeo.translate(0, -7.5, 0);
-  beamGeo.rotateX(Math.PI / 2);
+  const beamGeoLow = new THREE.ConeGeometry(2.6, 15.0, 10, 1, true);
+  beamGeoLow.translate(0, -7.5, 0);
+  beamGeoLow.rotateX(Math.PI / 2);
+  const beamGeoHigh = new THREE.ConeGeometry(2.6, 15.0, 32, 1, true);
+  beamGeoHigh.translate(0, -7.5, 0);
+  beamGeoHigh.rotateX(Math.PI / 2);
   const beamMat = new THREE.MeshBasicMaterial({
     color: 0xffe4a8,
     transparent: true,
@@ -390,10 +482,17 @@ function createSmallLighthouse(mats: SceneMaterialLibrary): {
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const beamA = tagMesh(new THREE.Mesh(beamGeo, beamMat), { isOverlay: true });
-  const beamB = tagMesh(new THREE.Mesh(beamGeo, beamMat), { isOverlay: true });
-  beamB.rotation.y = Math.PI;
-  beaconGroup.add(beamA, beamB);
+  addDualTierCurvedMesh(beaconGroup, beamGeoLow, beamGeoHigh, beamMat, undefined, { isOverlay: true });
+  addDualTierCurvedMesh(
+    beaconGroup,
+    beamGeoLow,
+    beamGeoHigh,
+    beamMat,
+    (m) => {
+      m.rotation.y = Math.PI;
+    },
+    { isOverlay: true },
+  );
   group.add(beaconGroup);
 
   // Soft warm halo at lantern top
@@ -488,12 +587,14 @@ export function buildBoardwalkWorld(
   // 2. WOODEN PLANK BOARDWALK, TIMBER PILINGS & PIER PLATFORM
   // =========================================================================
   // Timber cross-beams & pilings standing in the sea
+  const pilingGeoLow = new THREE.CylinderGeometry(0.18, 0.21, 3.4, 6);
+  const pilingGeoHigh = new THREE.CylinderGeometry(0.18, 0.21, 3.4, 24);
   for (let z = 16; z >= -36; z -= 4.0) {
     for (const px of [-2.75, 0, 2.75]) {
-      const piling = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 3.4, 6), mats.wallForeground));
-      piling.position.set(px, 0.35, z);
-      piling.castShadow = true;
-      groundGroup.add(piling);
+      addDualTierCurvedMesh(groundGroup, pilingGeoLow, pilingGeoHigh, mats.wallForeground, (m) => {
+        m.position.set(px, 0.35, z);
+        m.castShadow = true;
+      });
     }
     const girder = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(WALKWAY_W + 0.2, 0.24, 0.28), mats.woodBrown));
     girder.position.set(0, DECK_Y - 0.16, z);
@@ -586,7 +687,12 @@ export function buildBoardwalkWorld(
         new THREE.Vector3(sx, DECK_Y + 4.85, (zA + zB) * 0.5),
         new THREE.Vector3(sx, DECK_Y + 5.75, zB),
       );
-      focalGroup.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole)));
+      addDualTierCurvedMesh(
+        focalGroup,
+        new THREE.TubeGeometry(curve, 10, 0.018, 4, false),
+        new THREE.TubeGeometry(curve, 30, 0.018, 16, false),
+        mats.metalPole,
+      );
       for (let b = 1; b <= 6; b++) {
         const pt = curve.getPoint(b / 7);
         const bulb = tagMesh(new THREE.Mesh(bulbGeo, mats.neonYellow), { isEmissive: true });
@@ -602,7 +708,12 @@ export function buildBoardwalkWorld(
       new THREE.Vector3(0, DECK_Y + 5.15, lz),
       new THREE.Vector3(WALKWAY_W * 0.5 - 0.25, DECK_Y + 5.75, lz),
     );
-    focalGroup.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(crossCurve, 8, 0.016, 4, false), mats.metalPole)));
+    addDualTierCurvedMesh(
+      focalGroup,
+      new THREE.TubeGeometry(crossCurve, 8, 0.016, 4, false),
+      new THREE.TubeGeometry(crossCurve, 24, 0.016, 16, false),
+      mats.metalPole,
+    );
     for (let b = 1; b <= 5; b++) {
       const pt = crossCurve.getPoint(b / 6);
       const bulb = tagMesh(new THREE.Mesh(bulbGeo, mats.neonYellow), { isEmissive: true });
@@ -632,6 +743,10 @@ export function buildBoardwalkWorld(
   // 4. FOREGROUND & MIDGROUND PROPS: BOLLARDS, BENCH, PLANTERS, DINGHY, PEOPLE
   // =========================================================================
   // Foreground mooring bollards
+  const bollardStemGeoLow = new THREE.CylinderGeometry(0.14, 0.18, 0.52, 6);
+  const bollardStemGeoHigh = new THREE.CylinderGeometry(0.14, 0.18, 0.52, 24);
+  const bollardHeadGeoLow = new THREE.CylinderGeometry(0.22, 0.16, 0.12, 6);
+  const bollardHeadGeoHigh = new THREE.CylinderGeometry(0.22, 0.16, 0.12, 24);
   for (const [bx, bz] of [
     [-2.55, 11.4],
     [2.55, 9.6],
@@ -640,12 +755,13 @@ export function buildBoardwalkWorld(
     [-2.55, -18.5],
   ]) {
     const bollard = new THREE.Group();
-    const stem = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.52, 6), mats.metalPole));
-    stem.position.y = 0.26;
-    stem.castShadow = true;
-    const head = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.12, 6), mats.metalPole));
-    head.position.y = 0.54;
-    bollard.add(stem, head);
+    addDualTierCurvedMesh(bollard, bollardStemGeoLow, bollardStemGeoHigh, mats.metalPole, (m) => {
+      m.position.y = 0.26;
+      m.castShadow = true;
+    });
+    addDualTierCurvedMesh(bollard, bollardHeadGeoLow, bollardHeadGeoHigh, mats.metalPole, (m) => {
+      m.position.y = 0.54;
+    });
     bollard.position.set(bx, DECK_Y, bz);
     propsGroup.add(bollard);
   }
@@ -688,7 +804,12 @@ export function buildBoardwalkWorld(
     new THREE.Vector3(-4.0, 0.95, -5.4),
     new THREE.Vector3(-5.0, 0.48, -5.5),
   );
-  propsGroup.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(ropeCurve, 8, 0.025, 4, false), mats.burlapTan)));
+  addDualTierCurvedMesh(
+    propsGroup,
+    new THREE.TubeGeometry(ropeCurve, 8, 0.025, 4, false),
+    new THREE.TubeGeometry(ropeCurve, 24, 0.025, 16, false),
+    mats.burlapTan,
+  );
 
   // Scale reference pedestrians (height 1.24m = ~1/3 story; railing at 1.02m = chest height)
   const walker = createScalePedestrian(mats, false);

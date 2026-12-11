@@ -3,6 +3,7 @@ import { SceneMaterialLibrary } from './materials';
 import { createScalePedestrian, animatePedestrianRig, tagMesh } from './geometryBuilders';
 import type { SceneId, WorldSceneBundle } from './types';
 import { computeHoverShadowFade, HOVER_SHADOW_MIN_HEIGHT } from './hoverShadow';
+import { keepSharedGeometry } from './sceneOptimizer';
 import type { ActHandle } from './acts/actHandle';
 import { createWaterRipple } from './acts/waterRipples';
 import { createPendulumLamp } from './acts/pendulumLamp';
@@ -20,6 +21,7 @@ export type { ActHandle };
 // motion without inheriting its vertical bob, yaw or breathing scale.
 const hoverShadowGeo = new THREE.PlaneGeometry(0.82, 0.82);
 hoverShadowGeo.rotateX(-Math.PI / 2);
+keepSharedGeometry(hoverShadowGeo);
 
 // Cloned (non-shared) shadow material so per-actor height fade does not mutate
 // the shared contactShadow library material; the clone is disposed with the world.

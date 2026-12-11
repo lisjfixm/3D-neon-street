@@ -15,6 +15,29 @@ import {
 const PAD_Y = 0.1;
 
 /**
+ * Adds a low-poly (`qualityTier: 'low'`) curved mesh alongside a co-located
+ * high-polygon twin (`qualityTier: 'high'`) with identical transform, material,
+ * shadow flags, and parent group.
+ */
+function addDualTierCurvedMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  options: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, mat), { ...options, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, mat), { ...options, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Open rural night sky with deep blue-to-purple gradient, stars, and thin clouds.
  */
 function buildHighwaySky(mats: SceneMaterialLibrary): THREE.Group {
@@ -94,19 +117,38 @@ function buildHighwaySky(mats: SceneMaterialLibrary): THREE.Group {
  */
 function createRuralTree(mats: SceneMaterialLibrary, scale = 1, conifer = true): THREE.Group {
   const group = new THREE.Group();
-  const trunk = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 5), mats.woodBrown));
-  trunk.position.y = 0.8;
-  trunk.castShadow = true;
-  group.add(trunk);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.14, 0.2, 1.6, 5),
+    new THREE.CylinderGeometry(0.14, 0.2, 1.6, 24),
+    mats.woodBrown,
+    (m) => {
+      m.position.y = 0.8;
+      m.castShadow = true;
+    },
+  );
 
   if (conifer) {
-    const c1 = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.2, 6), mats.shrubDark));
-    c1.position.y = 2.15;
-    c1.castShadow = true;
-    const c2 = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.9, 6), mats.plantLeafGreen));
-    c2.position.y = 3.35;
-    c2.castShadow = true;
-    group.add(c1, c2);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.ConeGeometry(1.15, 2.2, 6),
+      new THREE.ConeGeometry(1.15, 2.2, 28),
+      mats.shrubDark,
+      (m) => {
+        m.position.y = 2.15;
+        m.castShadow = true;
+      },
+    );
+    addDualTierCurvedMesh(
+      group,
+      new THREE.ConeGeometry(0.85, 1.9, 6),
+      new THREE.ConeGeometry(0.85, 1.9, 28),
+      mats.plantLeafGreen,
+      (m) => {
+        m.position.y = 3.35;
+        m.castShadow = true;
+      },
+    );
   } else {
     const f1 = tagMesh(new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), mats.shrubDark));
     f1.position.set(0, 2.25, 0);
@@ -152,7 +194,12 @@ function createFuelPump(mats: SceneMaterialLibrary): THREE.Group {
     new THREE.Vector3(0.72, 0.92, 0.08),
     new THREE.Vector3(0.46, 0.66, 0.02),
   );
-  group.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 8, 0.028, 4, false), mats.tireDark)));
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TubeGeometry(hoseCurve, 8, 0.028, 4, false),
+    new THREE.TubeGeometry(hoseCurve, 24, 0.028, 16, false),
+    mats.tireDark,
+  );
 
   return group;
 }
@@ -162,11 +209,25 @@ function createFuelPump(mats: SceneMaterialLibrary): THREE.Group {
  */
 function createStationLampPost(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
-  const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.55, 6), mats.wallDarkC));
-  base.position.y = 0.275;
-  const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.095, 5.8, 6), mats.metalPole));
-  pole.position.y = 3.4;
-  pole.castShadow = true;
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.18, 0.24, 0.55, 6),
+    new THREE.CylinderGeometry(0.18, 0.24, 0.55, 24),
+    mats.wallDarkC,
+    (m) => {
+      m.position.y = 0.275;
+    },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.065, 0.095, 5.8, 6),
+    new THREE.CylinderGeometry(0.065, 0.095, 5.8, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.y = 3.4;
+      m.castShadow = true;
+    },
+  );
   const arm = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.09, 0.1), mats.metalPole));
   arm.position.set(0.52, 6.22, 0);
   const hood = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.34), mats.metalPole));
@@ -175,7 +236,7 @@ function createStationLampPost(mats: SceneMaterialLibrary): THREE.Group {
     isEmissive: true,
   });
   lamp.position.set(1.06, 6.18, 0);
-  group.add(base, pole, arm, hood, lamp);
+  group.add(arm, hood, lamp);
   addContactShadow(group, mats, 0.95, 0.95, 0.015);
   return group;
 }
@@ -356,11 +417,13 @@ export function buildGasStationWorld(
   }
 
   // Small protective yellow island bollards at both ends of pump island
+  const bollardLowGeo = new THREE.CylinderGeometry(0.075, 0.085, 0.86, 6);
+  const bollardHighGeo = new THREE.CylinderGeometry(0.075, 0.085, 0.86, 24);
   for (const bx of [-5.1, 5.1]) {
     for (const bz of [-0.52, 0.52]) {
-      const bollard = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.86, 6), mats.safetyYellow));
-      bollard.position.set(bx, 0.62, bz);
-      canopyGroup.add(bollard);
+      addDualTierCurvedMesh(canopyGroup, bollardLowGeo, bollardHighGeo, mats.safetyYellow, (m) => {
+        m.position.set(bx, 0.62, bz);
+      });
     }
   }
 
@@ -509,10 +572,13 @@ export function buildGasStationWorld(
     [-6.2, 13.8, 0.15, true],
     [6.8, 13.9, -0.22, false],
   ];
+  const signPoleLowGeo = new THREE.CylinderGeometry(0.04, 0.045, 2.35, 5);
+  const signPoleHighGeo = new THREE.CylinderGeometry(0.04, 0.045, 2.35, 24);
   for (const [sx, sz, rot, blueTop] of roadSignSpecs) {
     const rSign = new THREE.Group();
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 2.35, 5), mats.metalPole));
-    pole.position.y = 1.18;
+    addDualTierCurvedMesh(rSign, signPoleLowGeo, signPoleHighGeo, mats.metalPole, (m) => {
+      m.position.y = 1.18;
+    });
     const board = tagMesh(
       new THREE.Mesh(
         new THREE.BoxGeometry(0.84, 0.62, 0.07),
@@ -521,7 +587,7 @@ export function buildGasStationWorld(
       { isEmissive: blueTop },
     );
     board.position.set(0, 2.15, 0);
-    rSign.add(pole, board);
+    rSign.add(board);
     rSign.position.set(sx, 0.02, sz);
     rSign.rotation.y = rot;
     propsGroup.add(rSign);

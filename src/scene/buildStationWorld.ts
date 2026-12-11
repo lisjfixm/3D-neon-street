@@ -18,6 +18,28 @@ const PLATFORM_Y = 1.15;
 const RAIL_TOP_Y = 0.14;
 
 /**
+ * Adds a low-poly mesh (qualityTier: 'low') and a co-located high-poly twin (qualityTier: 'high')
+ * with identical transform, material, shadow flags, and parent group.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  options: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...options, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...options, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Deep blue-to-purple gradient night sky with thin cloud blocks and polygonal stars.
  */
 function buildStationSky(mats: SceneMaterialLibrary): THREE.Group {
@@ -127,10 +149,12 @@ function createLowPolyTrain(
     // 4 wheel bogie pairs per car
     const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, carW - 0.35, 8);
     wheelGeo.rotateZ(Math.PI / 2);
+    const wheelGeoHigh = new THREE.CylinderGeometry(0.32, 0.32, carW - 0.35, 28);
+    wheelGeoHigh.rotateZ(Math.PI / 2);
     for (const wz of [-carLen * 0.35, -carLen * 0.22, carLen * 0.22, carLen * 0.35]) {
-      const axle = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark));
-      axle.position.set(0, -0.22, wz);
-      car.add(axle);
+      addDualTierMesh(car, wheelGeo, wheelGeoHigh, mats.tireDark, (m) => {
+        m.position.set(0, -0.22, wz);
+      });
     }
 
     // Main dark geometric carriage body
@@ -568,10 +592,12 @@ export function buildStationWorld(
   // Hanging Rectangular Timetable Light Box under the canopy (strictly abstract schedule rows, NO text!)
   const timetableGroup = new THREE.Group();
   timetableGroup.position.set(2.15, PLATFORM_Y + 3.05, 2.85);
+  const ttRodGeoLow = new THREE.CylinderGeometry(0.025, 0.025, 0.92, 5);
+  const ttRodGeoHigh = new THREE.CylinderGeometry(0.025, 0.025, 0.92, 24);
   for (const rx of [-0.68, 0.68]) {
-    const rod = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.92, 5), mats.metalPole));
-    rod.position.set(rx, 0.62, 0);
-    timetableGroup.add(rod);
+    addDualTierMesh(timetableGroup, ttRodGeoLow, ttRodGeoHigh, mats.metalPole, (m) => {
+      m.position.set(rx, 0.62, 0);
+    });
   }
   const ttBody = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(1.78, 0.64, 0.22, 0.03), mats.wallForeground));
   ttBody.position.y = -0.32;
@@ -605,8 +631,15 @@ export function buildStationWorld(
   // Hanging Vertical Sign Pole from the canopy further along the platform (abstract directional blocks, NO text)
   const signPoleGroup = new THREE.Group();
   signPoleGroup.position.set(2.35, PLATFORM_Y + 3.02, -7.8);
-  const hangPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.35, 6), mats.metalPole));
-  hangPole.position.y = 0.25;
+  addDualTierMesh(
+    signPoleGroup,
+    new THREE.CylinderGeometry(0.032, 0.032, 1.35, 6),
+    new THREE.CylinderGeometry(0.032, 0.032, 1.35, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.y = 0.25;
+    },
+  );
   const poleCross = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.06, 0.06), mats.metalPole));
   poleCross.position.y = -0.12;
   const signBlade = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(1.38, 0.42, 0.14, 0.025), mats.wallDarkC));
@@ -619,7 +652,7 @@ export function buildStationWorld(
     isEmissive: true,
   });
   bladeMag.position.set(0.42, -0.1, 0);
-  signPoleGroup.add(hangPole, poleCross, signBlade, bladeCyan, bladeMag);
+  signPoleGroup.add(poleCross, signBlade, bladeCyan, bladeMag);
   focalGroup.add(signPoleGroup);
 
   // Stairway to Underpass at the far end of the platform (z = -24.5..-32.5) with slim neon railings
@@ -893,9 +926,12 @@ export function buildStationWorld(
     { x: -11.2, z: -48, mat: mats.neonMagenta, sub: mats.neonCyan },
     { x: -11.2, z: -70, mat: mats.neonCyan, sub: mats.neonMagenta },
   ];
+  const signalPoleGeoLow = new THREE.CylinderGeometry(0.06, 0.08, 4.4, 6);
+  const signalPoleGeoHigh = new THREE.CylinderGeometry(0.06, 0.08, 4.4, 24);
   for (const sig of signalSpecs) {
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 4.4, 6), mats.metalPole));
-    pole.position.set(sig.x, 2.2, sig.z);
+    addDualTierMesh(surroundGroup, signalPoleGeoLow, signalPoleGeoHigh, mats.metalPole, (m) => {
+      m.position.set(sig.x, 2.2, sig.z);
+    });
     const box = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.96, 0.28), mats.wallForeground));
     box.position.set(sig.x, 4.2, sig.z);
     const lamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.34), sig.mat), {
@@ -906,7 +942,7 @@ export function buildStationWorld(
       isEmissive: true,
     });
     subLamp.position.set(sig.x, 4.04, sig.z);
-    surroundGroup.add(pole, box, lamp, subLamp);
+    surroundGroup.add(box, lamp, subLamp);
   }
 
   // Deep purple-blue far track haze veils pressing the track end into atmospheric depth
@@ -924,22 +960,28 @@ export function buildStationWorld(
   }
 
   // Far trackside & platform-extension lamps forming a continuous receding light line
+  const farPoleRGeoLow = new THREE.CylinderGeometry(0.055, 0.08, 4.6, 6);
+  const farPoleRGeoHigh = new THREE.CylinderGeometry(0.055, 0.08, 4.6, 24);
+  const farPoleLGeoLow = new THREE.CylinderGeometry(0.055, 0.08, 4.4, 6);
+  const farPoleLGeoHigh = new THREE.CylinderGeometry(0.055, 0.08, 4.4, 24);
   for (let lz = -28; lz >= -96; lz -= 8.5) {
-    const poleR = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 4.6, 6), mats.metalPole));
-    poleR.position.set(4.2, 2.3, lz);
+    addDualTierMesh(surroundGroup, farPoleRGeoLow, farPoleRGeoHigh, mats.metalPole, (m) => {
+      m.position.set(4.2, 2.3, lz);
+    });
     const bulbR = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.55), mats.windowColdWhite), {
       isEmissive: true,
     });
     bulbR.position.set(3.55, 4.55, lz);
-    surroundGroup.add(poleR, bulbR);
+    surroundGroup.add(bulbR);
 
-    const poleL = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 4.4, 6), mats.metalPole));
-    poleL.position.set(-11.8, 2.2, lz);
+    addDualTierMesh(surroundGroup, farPoleLGeoLow, farPoleLGeoHigh, mats.metalPole, (m) => {
+      m.position.set(-11.8, 2.2, lz);
+    });
     const bulbL = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.45), mats.neonYellow), {
       isEmissive: true,
     });
     bulbL.position.set(-11.2, 4.35, lz);
-    surroundGroup.add(poleL, bulbL);
+    surroundGroup.add(bulbL);
   }
 
   // Distant purple-blue city silhouette towers pressed along the horizon

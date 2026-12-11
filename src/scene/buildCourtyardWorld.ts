@@ -23,6 +23,27 @@ import { createSmallPlanterPot } from './microDetails';
 const STORY_H = 3.6;
 
 /**
+ * Adds a low-poly mesh (qualityTier: 'low') and a co-located high-polygon twin (qualityTier: 'high')
+ * with identical transform, material, shadow flags, and parent group.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions?: { isEmissive?: boolean; isOverlay?: boolean },
+): void {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...tagOptions, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...tagOptions, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+}
+
+/**
  * Builds a 2- to 3-story blocky school classroom wing with recessed exterior corridors,
  * waist/chest corridor railings, neon rail strips, uniform window grids (sparse warm lights),
  * and a head-clearing entrance door frame (2.45m).
@@ -149,16 +170,29 @@ function createClassroomWing(
     doorGlass.position.set(0, 1.22, depth * 0.5 + 0.06);
 
     // Abstract geometric clock/emblem block above entrance (strictly NO text)
-    const emblemBase = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.16, 8), mats.metalPole));
-    emblemBase.rotation.x = Math.PI / 2;
-    emblemBase.position.set(0, totalH - 1.15, depth * 0.5 + 1.54);
-    const emblemFace = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.2, 8), mats.warmWhiteGlow), {
-      isEmissive: true,
-    });
-    emblemFace.rotation.x = Math.PI / 2;
-    emblemFace.position.set(0, totalH - 1.15, depth * 0.5 + 1.56);
+    addDualTierMesh(
+      g,
+      new THREE.CylinderGeometry(0.58, 0.58, 0.16, 8),
+      new THREE.CylinderGeometry(0.58, 0.58, 0.16, 32),
+      mats.metalPole,
+      (m) => {
+        m.rotation.x = Math.PI / 2;
+        m.position.set(0, totalH - 1.15, depth * 0.5 + 1.54);
+      },
+    );
+    addDualTierMesh(
+      g,
+      new THREE.CylinderGeometry(0.46, 0.46, 0.2, 8),
+      new THREE.CylinderGeometry(0.46, 0.46, 0.2, 32),
+      mats.warmWhiteGlow,
+      (m) => {
+        m.rotation.x = Math.PI / 2;
+        m.position.set(0, totalH - 1.15, depth * 0.5 + 1.56);
+      },
+      { isEmissive: true },
+    );
 
-    g.add(canopy, canopyNeon, doorFrame, doorGlass, emblemBase, emblemFace);
+    g.add(canopy, canopyNeon, doorFrame, doorGlass);
   }
 
   return g;
@@ -184,16 +218,29 @@ function createBasketballHoop(mats: SceneMaterialLibrary): THREE.Group {
   const boardFace = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.96, 0.12), mats.glassPaleBlue));
   boardFace.position.set(0, 3.26, 0.87);
 
-  const rim = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.032, 5, 10), mats.neonOrange), {
-    isEmissive: true,
-  });
-  rim.rotation.x = Math.PI / 2;
-  rim.position.set(0, 2.94, 1.18);
+  addDualTierMesh(
+    g,
+    new THREE.TorusGeometry(0.26, 0.032, 5, 10),
+    new THREE.TorusGeometry(0.26, 0.032, 16, 36),
+    mats.neonOrange,
+    (m) => {
+      m.rotation.x = Math.PI / 2;
+      m.position.set(0, 2.94, 1.18);
+    },
+    { isEmissive: true },
+  );
 
-  const net = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.15, 0.42, 7, 1, true), mats.ceramicCream));
-  net.position.set(0, 2.72, 1.18);
+  addDualTierMesh(
+    g,
+    new THREE.CylinderGeometry(0.24, 0.15, 0.42, 7, 1, true),
+    new THREE.CylinderGeometry(0.24, 0.15, 0.42, 28, 1, true),
+    mats.ceramicCream,
+    (m) => {
+      m.position.set(0, 2.72, 1.18);
+    },
+  );
 
-  g.add(base, pole, arm, boardFrame, boardFace, rim, net);
+  g.add(base, pole, arm, boardFrame, boardFace);
   addContactShadow(g, mats, 1.2, 1.2, 0.015);
   return g;
 }
@@ -276,10 +323,16 @@ export function buildCourtyardWorld(
     ln.position.set(lx, 0.068, lz);
     groundGroup.add(ln);
   }
-  const centerCircle = tagMesh(new THREE.Mesh(new THREE.RingGeometry(1.45, 1.58, 12), lineMat));
-  centerCircle.rotation.x = -Math.PI / 2;
-  centerCircle.position.set(5.4, 0.072, -4.4);
-  groundGroup.add(centerCircle);
+  addDualTierMesh(
+    groundGroup,
+    new THREE.RingGeometry(1.45, 1.58, 12),
+    new THREE.RingGeometry(1.45, 1.58, 36),
+    lineMat,
+    (m) => {
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(5.4, 0.072, -4.4);
+    },
+  );
 
   // Simplified ground reflections from corridor warm lights & neon strips
   addGroundReflectionBand(groundGroup, -4.2, 0.058, 5.2, 2.2, 5.6, mats.reflWarm);

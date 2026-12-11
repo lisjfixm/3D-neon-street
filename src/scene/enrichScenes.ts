@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { SceneMaterialLibrary } from './materials';
 import { applyUniversalMicroDetails } from './microDetails';
 import { attachMiniLife } from './miniLifeActs';
+import { attachV21Showcase } from './enrichV21Showcase';
+import { attachV22Showcase } from './enrichV22Showcase';
+import { attachV23Showcase } from './enrichV23Showcase';
+import { attachV24Showcase } from './enrichV24Showcase';
+import { attachV25Showcase } from './enrichV25Showcase';
 import { createBasketballMatch } from './basketballAct';
 import { isHorrorInteriorSceneId } from './horrorSpecs';
 import { SceneId, WorldSceneBundle } from './types';
@@ -39,8 +44,13 @@ export function enrichSceneWorld(
   world: WorldSceneBundle,
   mats: SceneMaterialLibrary,
 ): (dt: number, elapsed: number) => void {
+  const v21ShowcaseUpdate = attachV21Showcase(id, world, mats);
+  attachV22Showcase(id, world, mats);
+    attachV23Showcase(id, world, mats);
+  attachV24Showcase(id, world, mats);
+  attachV25Showcase(id, world, mats);
   if (isHorrorInteriorSceneId(id)) {
-    return () => {};
+    return v21ShowcaseUpdate;
   }
 
   // Themed micro-life acts (pacing figures, bobbing boats, swaying lantern strings, birds, drones, …)
@@ -815,6 +825,7 @@ export function enrichSceneWorld(
   return (dt: number, elapsed: number) => {
     // 0. Themed micro-life acts (pacing figures, bobbing boats, swaying lantern strings, …)
     miniLifeUpdate(dt, elapsed);
+    v21ShowcaseUpdate(dt, elapsed);
 
     // 0b. Live basketball match on the courtyard court
     for (let i = 0; i < basketballHandles.length; i++) {

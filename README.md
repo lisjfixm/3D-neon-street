@@ -1,123 +1,59 @@
-# 3D Neon Street — 低多邊形霓虹街景 3D 參考檢視器
+# 3D Neon Street v2.5.0
 
-一個以 React + Three.js 建構的互動式 3D 場景原型，收錄 24 個夜景／室內場景（18 個街景場景 + 6 個生存恐怖室內場景），提供塊體比例、發光分佈、白模檢視與多機位透視參考。場景以程式化低多邊形幾何建模，搭配霓虹泛光、大氣透視、塵埃／煙火／行人等微動畫，並支援低／高兩階段細節品質切換。
+互動式 3D 霓虹夜城與廢棄機構建模拆解及探索工坊，採用 React 19、TypeScript、Three.js 與 Tailwind CSS v4 建構，收錄 **24 座完整 3D 場景**（18 處低多邊形／電影高模霓虹街景 + 6 處 Z30–Z43 廢棄機構室內空間）。
 
-## 技術棧
+## v2.5.0 核心升級亮點
 
-- React 19 + Vite 8 + TypeScript 7
-- Three.js 0.187（OrbitControls、UnrealBloom、GTAO、自訂光影／雨幕著色器）
-- Tailwind CSS 4
-- 測試：`tsx --test`（Node 內建測試執行器）
+### 1. 3D 模型五代精雕與 50 款精雕主角模型庫
+- **6 款既有高模組件五度精雕** (`src/scene/highPolyModels.ts`)：跑車新增碳纖維後 GT 尾翼、雙出鈦合金藍焰尾管與車頂鯊魚鰭天線；行人新增領口戰術賽博圍巾環、左腕全息發光手環與雙膝護具；路樹新增樹幹賽博感測綁帶遙測燈與鑄鐵樹穴護根格柵環；長椅新增側邊無線感應充電板與發光光環、扶手雕花端蓋；路燈新增垂直全息門牌燈片與基座檢修蓋指示燈；販賣機新增感應支付 NFC 面板、熱感應收據出口與側邊冷凝排水百葉。
+- **10 款全新 v2.5 程序化英雄 3D 模型** (`src/scene/sculptedPropsV25.ts`)：賽博磁浮子彈列車頭、霓虹雙龍牌樓、深夜賽博大排檔攤車、全息巨型廣告塔、無人機自動充電停機塢、賽博地鐵玻璃雨棚出入口、霓虹錦鯉玻璃水景亭、賽博警用懸浮重機、Z 系列隔離除污氣閘艙與 Z 系列廢棄磁帶機房牆。模型庫擴增至 **50 款主角模型（926 網格 / 44,634 三角面）**，全 24 場景累計佈署 **7,307 個強化展示網格、345,888 個三角面**。
+- **5 組全新 v2.5 模組化微動態系統** (`src/scene/acts/v25Acts.ts`)：警用懸浮重機低空巡弋與紅藍交替爆閃、無人機自動起降充電循環與旋翼旋轉、巨型全息廣告塔雙環反向旋轉與掃描光棒、深夜大排檔鍋氣上升煙羽與燈籠搖曳、Z 系列廢棄磁帶機房雙磁帶輪轉與多組 LED 交錯閃爍。
 
-## 開發與建置
+### 2. 50 款模型鑑賞室版本篩選、攝影工坊 v2.5 與隨機探索跳轉
+- **3D 精雕模型鑑賞室 v2.5** (`B` 鍵)：收錄 50 款模型，新增 **版本篩選列**（`全版本 / v2.5 新增 / v2.4 / v2.3 / v2.2 / v2.1`），支援版本 + 分類 + 關鍵字三層複合過濾與即時命中計數，並自動追蹤已鑑賞之模型數量。
+- **隨機未探索場景跳轉（驚喜探索）** (`X` 鍵 / 指令面板)：一鍵隨機前往尚未造訪的 3D 場景（絕不重複當前場景），全面提升探索可玩性同時保持 >88% 開放視口。
+- **電影氛圍套裝與攝影工坊 v2.5**：電影氛圍套裝擴充至 **6 組**（新增「東京雨夜藍調」與「廢棄冷霧實驗室」）；構圖輔助線擴充至 **7 種**（新增 `diagonal` 對角線動勢構圖 SVG）；底片色彩濾鏡擴充至 **8 種**（新增 `emerald_matrix` 矩陣翠綠）。
+- **探索任務與純向量成就擴充**：攝影探索任務擴充至 **10 項**，零 Emoji 純向量徽章擴充至 **28 枚**（新增隨機漫遊者、模型鑑賞師、五十模型藏家、全能視覺總監）。
 
-先安裝依賴：
+### 3. 細微 Bug 徹底修復與零 Emoji 純向量品質保證
+- **三層篩選同步與空狀態保護**：修復模型鑑賞室切換版本或分類時選中模型可能不同步之細微 Bug，並自動同步 `activeModel` 與方向鍵索引。
+- **舊版探索進度向下相容**：強化 `sanitizeExplorationProgress`，載入舊版 `localStorage` 資料或負數／NaN 欄位時安全淨化回預設整數。
+- **URL Hash 未知參數安全回退**：解析未知 `scene` 或 `filter` 參數時自動忽略不報錯。
+- **品質驗證**：TypeScript `0` 錯誤、`90/90` 單元測試通過、50 款精雕模型（926 網格 / 44,634 三角面）與 24 場景（7,307 展示網格 / 345,888 三角面）10 幀動畫零例外零 NaN、全專案零 Emoji 掃描通過、雙路徑 Vite 生產建置通過。
+
+## 常用快捷鍵
+
+| 快捷鍵 | 功能 |
+| --- | --- |
+| `K` 或 `/` | 開啟 24 場景搜尋、收藏與快捷動作指令面板 |
+| `X` | 隨機跳轉至未探索場景（驚喜探索） |
+| `B` | 開啟 / 關閉 3D 精雕模型鑑賞室（50 款模型，支援版本篩選與 `← / →` 切換） |
+| `O` | 開啟 / 關閉攝影工坊（6 組電影套裝、7 種輔助線、8 種濾鏡與焦距） |
+| `D` | 開啟 / 關閉電影運鏡導演抽屜（軌道模式） |
+| `C` | 循環切換 24 小時晝夜預設時段（非飛行模式） |
+| `V` | 循環切換實景 / 黏土 / 線框 / 光圖著色模式 |
+| `[` / `]` | 切換上一個 / 下一個場景 |
+| `1` – `4` | 切換主構圖 / 特寫 / 比例 / 高空視角 |
+| `F` | 循環切換軌道 / 街頭漫遊 / 無人機飛行 |
+| `WASD` / `E` `C` | 漫遊或飛行移動（按住 `Shift` 加速） |
+| `T` | 開關電影自動巡覽 |
+| `I` | 開關 3D 物件點擊檢視器 |
+| `E` | 開關 3D 地標探索信標（軌道模式） |
+| `Q` | 切換 V1 低模 / V2 電影高模 |
+| `M` | 開關程序化環境音效 |
+| `P` | 顯示 / 隱藏即時 FPS、DrawCalls 與羅盤遙測 |
+| `G` | 顯示 / 隱藏比例網格 |
+| `Space` | 暫停 / 繼續微動態與光影動畫 |
+| `R` | 重設回場景主構圖 |
+| `H` | 純淨模式（隱藏所有 UI） |
+| `?` | 開啟鍵盤快捷鍵一覽 |
+
+## 本機開發與建置
 
 ```bash
 npm install
+npm run dev
+npm run lint
+npm test
+npm run build
 ```
-
-常用指令：
-
-| 指令 | 說明 |
-| --- | --- |
-| `npm run dev` | 啟動開發伺服器（埠 3000，對外監聽） |
-| `npm run lint` | `tsc --noEmit` 型別檢查，應 0 錯誤 |
-| `npm test` | 執行 `src/scene/*.test.ts` 單元測試（目前 16 個測試檔、66 個用例） |
-| `npm run build` | 一般建置（base 預設 `/`） |
-| `npm run preview` | 預覽本地建置產物 |
-
-正式部署到 GitHub Pages（專案頁前綴 `/3D-neon-street/`）需帶 base 環境變數：
-
-```bash
-VITE_BASE=/3D-neon-street/ npm run build
-```
-
-建置產物在 `dist/`，推送至 `gh-pages` 分支根目錄（`index.html` + `assets/`）。線上位置：<https://lisjfixm.github.io/3D-neon-street/>
-
-## 操作方式
-
-- 拖曳旋轉、滾輪縮放、右鍵平移（OrbitControls）。
-- HUD 可切換場景、檢視模式（夜景／白模／線框）、品質、圖層、燈光與場景自訂化。
-- 可儲存目前鏡頭視角為書籤，並匯出目前畫面為 PNG。
-
-鍵盤快捷鍵（焦點不在輸入框／按鈕上時生效）：
-
-| 按鍵 | 功能 |
-| --- | --- |
-| `Space` | 暫停／繼續動畫 |
-| `Q` | 低／高品質切換 |
-| `H` | 收合／展開 HUD |
-| `R` | 重置鏡頭 |
-| `1`–`4` | 切換 Hero／Focal／Scale／Aerial 機位 |
-
-## 專案結構
-
-```
-src/
-  App.tsx                       # React 外殼、狀態與快捷鍵
-  main.tsx                      # 進入點
-  index.css                     # Tailwind 樣式
-  components/
-    BreakdownHud.tsx            # 場景拆解 HUD 介面
-  scene/
-    createStreetScene.ts        # 控制器：渲染迴圈、相機、LRU 世界快取、生命週期
-    types.ts                    # 場景／圖層／燈光／機位型別與預設常數
-    materials.ts                # 共享材質庫（PBR／著色器／恐怖室內惰性材質套組）
-    geometryBuilders.ts         # 低多邊形幾何與行人／車輛骨架
-    enrichScenes.ts             # 場景微細節、大氣與迷你生命動畫接線
-    miniLifeActs.ts             # 微動畫註冊器：依場景配接行人／船／飛鳥／無人機等 acts
-    basketballAct.ts            # 庭院籃球對決動畫
-    hoverShadow.ts              # 懸浮演員地面陰影的高度→透明度縮放純函式
-    streetCurve.ts              # 街道曲線幾何
-    neonFlicker.ts              # 霓虹燈老化閃爍純模型
-    neonSceneHelpers.ts         # 霓虹場景共用輔助
-    microDetails.ts             # 街景微道具（消防栓等）
-    sceneOptimizer.ts           # 世界快取複用、燈光／網格快取與資源回收
-    customizerConfig.ts         # 場景自訂化設定結構與預設
-    customizerBuilder.ts        # 自訂化選項的幾何／材質套用
-    highPolyModels.ts           # V2 高模網格與拆解標記
-    highQualityUpgrade.ts       # 低模→高模細節升級
-    horrorPalette.ts            # 恐怖室內配色盤
-    horrorProps.ts              # 恐怖室內道具建模
-    horrorSpecs.ts              # 恐怖室內規格資料
-    v2DetailRules.ts            # V2 細節配置與品質可見性規則
-    savedViewsStorage.ts        # 鏡頭書籤本地儲存
-    aaaShaders.ts               # 夜景霓虹環境圖（PMREM）
-    acts/                       # 模組化動畫工廠（見 docs/acts.md）
-      actHandle.ts              # ActHandle 介面：群組＋零配置每幀更新＋回收
-      actPhase.ts               # 循環相位純函式（wrap01／wrap02）
-      waterRipples.ts           # 水面漣漪擴散環
-      pendulumLamp.ts           # 吊燈連桿擺動
-      wavingFlag.ts             # 旗幟飄動
-      strayDog.ts               # 流浪犬來回踱步
-      windSpinner.ts            # 風車輪轉
-      butterfly.ts              # 蝴蝶八字飛行
-      hoveringInsect.ts         # 昆蟲貼地盤旋
-      eaveTassel.ts             # 檐下垂穗擺動
-    build*World.ts              # 各世界建模器（動態載入、程式碼分割）
-    *.test.ts                   # 單元測試（16 檔，66 用例）
-```
-
-世界模組透過動態 `import()` 依場景載入，初始主套件只載入作用中場景；LRU 快取最多保留 4 個已建構世界，逐出時釋放其專屬幾何與非共享材質。
-
-## 架構摘要
-
-- **控制器**：`createStreetScene.ts` 持有渲染迴圈、相機／OrbitControls、品質與燈光狀態，並管理世界的建立、切換與回收生命週期。
-- **LRU 快取**：已建構世界依最近使用順序排序，超出保留上限時逐出最久未用的世界，限制 GPU VRAM 用量。
-- **動態載入**：各世界建模器以動態 `import()` 拆分為獨立 chunk，進入場景時才下載，並額外快取已解析的 builder 模組。
-- **acts 模組化**：微動畫以工廠函式產生 `ActHandle`（根群組＋每幀更新），由 `miniLifeActs.ts` 依場景配接；邊界與新增慣例見 `docs/acts.md`。
-- **共享材質與回收**：材質庫為跨世界共享，單一世界逐出時只釋放該世界擁有的幾何／材質，共享材質與惰性恐怖套組不得被回收。
-- **零每幀配置**：每幀更新迴圈不在迴圈內配置新物件；可重用狀態預先建立，測試涵蓋純函式相位與邊界規則。
-
-更完整的架構說明見 `docs/architecture.md`。
-
-## 環境變數
-
-- `VITE_BASE`：建置 base 路徑（Pages 部署設為 `/3D-neon-street/`）。
-- `DISABLE_HMR`：設為 `true` 時關閉 HMR 與檔案監看（AI Studio 編輯場景使用）。
-- `.env.example` 保留 AI Studio 匯出時的 `GEMINI_API_KEY`／`APP_URL` 範例；本專案的 3D 場景功能不依賴這些金鑰。
-
-## 驗證門檻
-
-變更前後應確認：`npm run lint` 0 錯誤、`npm test` 全數通過（66 用例）、`VITE_BASE=/3D-neon-street/ npm run build` 建置成功。

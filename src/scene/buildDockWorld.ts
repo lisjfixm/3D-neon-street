@@ -23,6 +23,42 @@ const EMBANKMENT_Y = 1.65;
 const RAILING_HEIGHT = 1.02; // Chest height relative to 1.24m person
 const RIVER_HALF_WIDTH = 8.4; // Wide industrial waterfront river
 
+type DualTierTagOptions = {
+  isEmissive?: boolean;
+  isReflection?: boolean;
+  isSky?: boolean;
+  isOverlay?: boolean;
+};
+
+/**
+ * Adds a Version 1 low-poly curved mesh (`qualityTier: 'low'`) paired with a
+ * co-located Version 2 cinema-grade high-poly twin (`qualityTier: 'high'`)
+ * sharing identical transform, material, shadow flags, and parent group.
+ */
+function addDualTierCurvedMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions: DualTierTagOptions = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), {
+    ...tagOptions,
+    qualityTier: 'low',
+  });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), {
+    ...tagOptions,
+    qualityTier: 'high',
+  });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
 // Curving industrial river spline leading from foreground toward distant bridge & haze
 const DOCK_RIVER_POINTS = [
   new THREE.Vector3(-2.4, 0, 26),
@@ -317,10 +353,12 @@ function createIndustrialWarehouse(
   }
 
   // Vertical exterior industrial pipes running up the facade
+  const pipeGeoLow = new THREE.CylinderGeometry(0.11, 0.11, h + 0.6, 6);
+  const pipeGeoHigh = new THREE.CylinderGeometry(0.11, 0.11, h + 0.6, 24);
   for (const px of [w * 0.42, w * 0.34]) {
-    const pipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, h + 0.6, 6), mats.ductMetal));
-    pipe.position.set(px, h * 0.5 + 0.2, d * 0.5 + 0.18);
-    group.add(pipe);
+    addDualTierCurvedMesh(group, pipeGeoLow, pipeGeoHigh, mats.ductMetal, (m) => {
+      m.position.set(px, h * 0.5 + 0.2, d * 0.5 + 0.18);
+    });
   }
   const topPipe = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.18, 0.26), mats.metalPole));
   topPipe.position.set(w * 0.38, h - 0.25, d * 0.5 + 0.22);
@@ -365,11 +403,18 @@ function createIndustrialWarehouse(
 
   // Optional slim rooftop antenna
   if (options.hasAntenna) {
-    const mast = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.065, 3.4, 5), mats.metalPole));
-    mast.position.set(-w * 0.28, h + 2.5, -0.8);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.04, 0.065, 3.4, 5),
+      new THREE.CylinderGeometry(0.04, 0.065, 3.4, 24),
+      mats.metalPole,
+      (m) => {
+        m.position.set(-w * 0.28, h + 2.5, -0.8);
+      },
+    );
     const bar = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.05), mats.metalPole));
     bar.position.set(-w * 0.28, h + 3.6, -0.8);
-    group.add(mast, bar);
+    group.add(bar);
   }
 
   return group;
@@ -419,17 +464,24 @@ function createDockCrane(
   boom.castShadow = true;
   // Diagonal stay cables from mast top to boom tip
   const stayCurve = new THREE.LineCurve3(new THREE.Vector3(0, 7.2, -0.35), new THREE.Vector3(0, 7.82, 4.95));
-  const stayCable = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(stayCurve, 4, 0.025, 4, false), mats.metalPole));
-  group.add(mast, boom, stayCable);
+  group.add(mast, boom);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TubeGeometry(stayCurve, 4, 0.025, 4, false),
+    new THREE.TubeGeometry(stayCurve, 12, 0.025, 16, false),
+    mats.metalPole,
+  );
 
   // Suspended hoist ropes, pulley sheave block & low-poly crane hook (dynamic sway)
   const hookRig = new THREE.Group();
   hookRig.userData.isDynamic = true;
   hookRig.position.set(0, 7.82, 4.95);
+  const hoistRopeGeoLow = new THREE.CylinderGeometry(0.024, 0.024, 3.1, 5);
+  const hoistRopeGeoHigh = new THREE.CylinderGeometry(0.024, 0.024, 3.1, 20);
   for (const rx of [-0.08, 0.08]) {
-    const hoistRope = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 3.1, 5), mats.burlapTan));
-    hoistRope.position.set(rx, -1.55, 0);
-    hookRig.add(hoistRope);
+    addDualTierCurvedMesh(hookRig, hoistRopeGeoLow, hoistRopeGeoHigh, mats.burlapTan, (m) => {
+      m.position.set(rx, -1.55, 0);
+    });
   }
   const pulleyBlock = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.42, 0.48, 0.28, 0.04), mats.safetyYellow));
   pulleyBlock.position.set(0, -3.35, 0);
@@ -543,17 +595,23 @@ function createOilDrumCluster(mats: SceneMaterialLibrary, seed = 0): THREE.Group
     [-0.04, -0.58, 2, false],
     [0.82, -0.35, 3, seed % 2 === 0], // occasional lying drum
   ];
+  const bodyGeoLow = new THREE.CylinderGeometry(0.28, 0.28, 0.88, 8);
+  const bodyGeoHigh = new THREE.CylinderGeometry(0.28, 0.28, 0.88, 28);
+  const ribGeoLow = new THREE.CylinderGeometry(0.3, 0.3, 0.055, 8);
+  const ribGeoHigh = new THREE.CylinderGeometry(0.3, 0.3, 0.055, 28);
   for (const [dx, dz, idx, lying] of specs) {
     const drum = new THREE.Group();
     const mat = drumMats[(idx + seed) % drumMats.length];
-    const body = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.88, 8), mat));
-    body.position.y = 0.44;
-    body.castShadow = true;
-    const ribA = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.055, 8), mats.metalPole));
-    ribA.position.y = 0.28;
-    const ribB = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.055, 8), mats.metalPole));
-    ribB.position.y = 0.6;
-    drum.add(body, ribA, ribB);
+    addDualTierCurvedMesh(drum, bodyGeoLow, bodyGeoHigh, mat, (m) => {
+      m.position.y = 0.44;
+      m.castShadow = true;
+    });
+    addDualTierCurvedMesh(drum, ribGeoLow, ribGeoHigh, mats.metalPole, (m) => {
+      m.position.y = 0.28;
+    });
+    addDualTierCurvedMesh(drum, ribGeoLow, ribGeoHigh, mats.metalPole, (m) => {
+      m.position.y = 0.6;
+    });
     if (lying) {
       drum.rotation.z = Math.PI / 2;
       drum.rotation.y = 0.4;
@@ -572,42 +630,104 @@ function createOilDrumCluster(mats: SceneMaterialLibrary, seed = 0): THREE.Group
  */
 function createHarborLighthouse(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
-  // Octagonal stone base plinth
-  const plinth = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.56, 0.9, 8), mats.stoneEmbankmentDark));
-  plinth.position.y = 0.45;
-  plinth.castShadow = true;
+  // Octagonal stone base plinth (cylindrical high-poly twin in V2)
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(1.38, 1.56, 0.9, 8),
+    new THREE.CylinderGeometry(1.38, 1.56, 0.9, 32),
+    mats.stoneEmbankmentDark,
+    (m) => {
+      m.position.y = 0.45;
+      m.castShadow = true;
+    },
+  );
   // Tapered octagonal lower & upper lighthouse shaft with dark-red accent band
-  const shaftLow = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.2, 2.3, 8), mats.stoneEmbankment));
-  shaftLow.position.y = 2.0;
-  shaftLow.castShadow = true;
-  const band = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.96, 0.95, 8), mats.brickRedDark));
-  band.position.y = 3.58;
-  const shaftTop = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 1.25, 8), mats.ceramicCream));
-  shaftTop.position.y = 4.66;
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.95, 1.2, 2.3, 8),
+    new THREE.CylinderGeometry(0.95, 1.2, 2.3, 32),
+    mats.stoneEmbankment,
+    (m) => {
+      m.position.y = 2.0;
+      m.castShadow = true;
+    },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.88, 0.96, 0.95, 8),
+    new THREE.CylinderGeometry(0.88, 0.96, 0.95, 32),
+    mats.brickRedDark,
+    (m) => {
+      m.position.y = 3.58;
+    },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.76, 0.88, 1.25, 8),
+    new THREE.CylinderGeometry(0.76, 0.88, 1.25, 32),
+    mats.ceramicCream,
+    (m) => {
+      m.position.y = 4.66;
+    },
+  );
   // Small dark recessed doorway at the base
   const door = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.25, 0.24), mats.wallForeground));
   door.position.set(0, 1.52, 1.05);
   // Gallery balcony & railing
-  const gallery = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.94, 0.24, 8), mats.metalPole));
-  gallery.position.y = 5.38;
-  const galleryRail = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.045, 4, 8), mats.metalPole));
-  galleryRail.rotation.x = Math.PI / 2;
-  galleryRail.position.y = 5.88;
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(1.12, 0.94, 0.24, 8),
+    new THREE.CylinderGeometry(1.12, 0.94, 0.24, 32),
+    mats.metalPole,
+    (m) => {
+      m.position.y = 5.38;
+    },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TorusGeometry(1.04, 0.045, 4, 8),
+    new THREE.TorusGeometry(1.04, 0.045, 14, 36),
+    mats.metalPole,
+    (m) => {
+      m.rotation.x = Math.PI / 2;
+      m.position.y = 5.88;
+    },
+  );
   // Glowing top lantern room & pointed cap
-  const lantern = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.96, 8), mats.pavilionCoreGlow), {
-    isEmissive: true,
-  });
-  lantern.position.y = 5.98;
-  const cap = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.86, 0.85, 8), mats.roofDark));
-  cap.position.y = 6.86;
-  const finial = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.55, 5), mats.metalPole));
-  finial.position.y = 7.42;
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.62, 0.62, 0.96, 8),
+    new THREE.CylinderGeometry(0.62, 0.62, 0.96, 32),
+    mats.pavilionCoreGlow,
+    (m) => {
+      m.position.y = 5.98;
+    },
+    { isEmissive: true },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.ConeGeometry(0.86, 0.85, 8),
+    new THREE.ConeGeometry(0.86, 0.85, 28),
+    mats.roofDark,
+    (m) => {
+      m.position.y = 6.86;
+    },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.03, 0.05, 0.55, 5),
+    new THREE.CylinderGeometry(0.03, 0.05, 0.55, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.y = 7.42;
+    },
+  );
   const topHalo = tagMesh(new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.2), mats.haloWarm), {
     isOverlay: true,
   });
   topHalo.position.set(0, 6.0, 0.72);
   topHalo.renderOrder = 3;
-  group.add(plinth, shaftLow, band, shaftTop, door, gallery, galleryRail, lantern, cap, finial, topHalo);
+  group.add(door, topHalo);
   return group;
 }
 
@@ -667,16 +787,30 @@ function createDockBarge(mats: SceneMaterialLibrary): { group: THREE.Group; flag
   cabWin.position.set(0, 2.42, -1.48);
   group.add(cabin, cabWin);
 
-  const mast = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.8, 5), mats.metalPole));
-  mast.position.set(0.85, 4.05, -3.5);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.035, 0.045, 1.8, 5),
+    new THREE.CylinderGeometry(0.035, 0.045, 1.8, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.set(0.85, 4.05, -3.5);
+    },
+  );
   const flag = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.36, 0.05), mats.awningMagenta));
   flag.position.set(1.28, 4.65, -3.5);
   flag.rotation.y = 0.2;
-  group.add(mast, flag);
+  group.add(flag);
 
   // Warm bow lamp + halo
-  const bowPost = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.5, 6), mats.metalPole));
-  bowPost.position.set(0, 1.9, len * 0.43);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.055, 0.07, 1.5, 6),
+    new THREE.CylinderGeometry(0.055, 0.07, 1.5, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.set(0, 1.9, len * 0.43);
+    },
+  );
   const bowBulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mats.pavilionCoreGlow), {
     isEmissive: true,
   });
@@ -687,15 +821,16 @@ function createDockBarge(mats: SceneMaterialLibrary): { group: THREE.Group; flag
   bowHalo.position.set(0, 2.55, len * 0.45);
   bowHalo.rotation.y = 0.5;
   bowHalo.renderOrder = 3;
-  group.add(bowPost, bowBulb, bowHalo);
+  group.add(bowBulb, bowHalo);
 
   // Tire fenders hanging along the embankment-facing side
-  const tireGeo = new THREE.TorusGeometry(0.28, 0.1, 5, 8);
+  const tireGeoLow = new THREE.TorusGeometry(0.28, 0.1, 5, 8);
+  const tireGeoHigh = new THREE.TorusGeometry(0.28, 0.1, 16, 32);
   for (const tz of [-2.6, 0.4, 3.1]) {
-    const t = tagMesh(new THREE.Mesh(tireGeo, mats.tireDark));
-    t.rotation.y = Math.PI / 2;
-    t.position.set(w * 0.5 + 0.12, 0.65, tz);
-    group.add(t);
+    addDualTierCurvedMesh(group, tireGeoLow, tireGeoHigh, mats.tireDark, (m) => {
+      m.rotation.y = Math.PI / 2;
+      m.position.set(w * 0.5 + 0.12, 0.65, tz);
+    });
   }
 
   return { group, flag };
@@ -751,8 +886,15 @@ function createCruisingHarborBoat(
     { isEmissive: true },
   );
   cabWin.position.set(0, 1.72 * scale, 0.62 * scale);
-  const stack = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.22 * scale, 1.15 * scale, 6), mats.metalPole));
-  stack.position.set(0, 2.55 * scale, -0.95 * scale);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.18 * scale, 0.22 * scale, 1.15 * scale, 6),
+    new THREE.CylinderGeometry(0.18 * scale, 0.22 * scale, 1.15 * scale, 24),
+    mats.metalPole,
+    (m) => {
+      m.position.set(0, 2.55 * scale, -0.95 * scale);
+    },
+  );
   const navStrip = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.82 * scale, 0.1 * scale, 0.14), neonTrim), {
     isEmissive: true,
   });
@@ -766,7 +908,7 @@ function createCruisingHarborBoat(
   });
   bowHalo.position.set(0, 1.12 * scale, len * 0.5);
   bowHalo.renderOrder = 3;
-  group.add(deck, cabin, cabWin, stack, navStrip, bowBulb, bowHalo);
+  group.add(deck, cabin, cabWin, navStrip, bowBulb, bowHalo);
 
   // Trailing V-shaped water wake behind stern (-Z)
   const wake = new THREE.Group();
@@ -933,13 +1075,14 @@ export function buildDockWorld(
   }
 
   // Hanging tire fenders bolted along the stone embankment wall face
-  const fenderGeo = new THREE.TorusGeometry(0.28, 0.1, 5, 8);
+  const fenderGeoLow = new THREE.TorusGeometry(0.28, 0.1, 5, 8);
+  const fenderGeoHigh = new THREE.TorusGeometry(0.28, 0.1, 16, 32);
   for (const ft of [0.14, 0.21, 0.28, 0.36, 0.44]) {
     const fp = getRiverOffset(ft, RIVER_HALF_WIDTH - 0.16, 1.02);
-    const f = tagMesh(new THREE.Mesh(fenderGeo, mats.tireDark));
-    f.position.copy(fp.pos);
-    f.rotation.y = fp.frame.angleY + Math.PI / 2;
-    groundGroup.add(f);
+    addDualTierCurvedMesh(groundGroup, fenderGeoLow, fenderGeoHigh, mats.tireDark, (m) => {
+      m.position.copy(fp.pos);
+      m.rotation.y = fp.frame.angleY + Math.PI / 2;
+    });
   }
 
   // Small puddles on damp embankment stone reflecting neon & bank lamp color blocks (GPU ripple shader)
@@ -1153,22 +1296,31 @@ export function buildDockWorld(
   // =========================================================================
   const bollardTs = [0.165, 0.21, 0.305, 0.39];
   const bollardPts: THREE.Vector3[] = [];
+  const bollardBaseGeoLow = new THREE.CylinderGeometry(0.18, 0.24, 0.44, 8);
+  const bollardBaseGeoHigh = new THREE.CylinderGeometry(0.18, 0.24, 0.44, 28);
+  const bollardCapGeoLow = new THREE.CylinderGeometry(0.24, 0.2, 0.1, 8);
+  const bollardCapGeoHigh = new THREE.CylinderGeometry(0.24, 0.2, 0.1, 28);
   for (const bt of bollardTs) {
     const pt = getRiverOffset(bt, RIVER_HALF_WIDTH + 0.36, EMBANKMENT_Y);
     bollardPts.push(pt.pos.clone());
-    const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.44, 8), mats.metalPole));
-    base.position.set(pt.pos.x, EMBANKMENT_Y + 0.22, pt.pos.z);
-    const cap = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.1, 8), mats.metalPole));
-    cap.position.set(pt.pos.x, EMBANKMENT_Y + 0.48, pt.pos.z);
-    propsGroup.add(base, cap);
+    addDualTierCurvedMesh(propsGroup, bollardBaseGeoLow, bollardBaseGeoHigh, mats.metalPole, (m) => {
+      m.position.set(pt.pos.x, EMBANKMENT_Y + 0.22, pt.pos.z);
+    });
+    addDualTierCurvedMesh(propsGroup, bollardCapGeoLow, bollardCapGeoHigh, mats.metalPole, (m) => {
+      m.position.set(pt.pos.x, EMBANKMENT_Y + 0.48, pt.pos.z);
+    });
   }
 
   const addRope = (from: THREE.Vector3, to: THREE.Vector3) => {
     const mid = from.clone().lerp(to, 0.5);
     mid.y -= 0.28;
     const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
-    const rope = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.032, 4, false), mats.awningOchre));
-    propsGroup.add(rope);
+    addDualTierCurvedMesh(
+      propsGroup,
+      new THREE.TubeGeometry(curve, 8, 0.032, 4, false),
+      new THREE.TubeGeometry(curve, 24, 0.032, 16, false),
+      mats.awningOchre,
+    );
   };
   addRope(
     new THREE.Vector3(bollardPts[1].x, EMBANKMENT_Y + 0.36, bollardPts[1].z),

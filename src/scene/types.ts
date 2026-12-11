@@ -69,15 +69,49 @@ export interface LightingSettings {
   keyLightIntensity: number;
   neonGlowIntensity: number;
   flickerIntensity: number;
+  fogScale?: number;
+  exposureScale?: number;
+  rainIntensity?: number;
 }
 
-/** 預設燈光：環境／主光／霓虹皆滿倍率，閃爍強度 0.3。 */
+/** 預設燈光：環境／主光／霓虹皆滿倍率，閃爍強度 0.3，霧氣與曝光 1.0，微雨 0.2。 */
 export const DEFAULT_LIGHTING_SETTINGS: LightingSettings = {
   ambientIntensity: 1,
   keyLightIntensity: 1,
   neonGlowIntensity: 1,
   flickerIntensity: 0.3,
+  fogScale: 1,
+  exposureScale: 1,
+  rainIntensity: 0.2,
 };
+
+/** 3D 物件檢視器解析出的網格與 PBR 資訊。 */
+export interface InspectedObjectInfo {
+  name: string;
+  layer: SceneLayerName | 'detail';
+  triangles: number;
+  vertices: number;
+  dimensions: [number, number, number];
+  materialType: string;
+  roughness: number | null;
+  metalness: number | null;
+  isEmissive: boolean;
+  center: [number, number, number];
+  radius: number;
+}
+
+/** 即時渲染效能與相機遙測快照。 */
+export interface TelemetrySnapshot {
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  cameraPos: [number, number, number];
+  fov: number;
+  yawDeg?: number;
+  altitude?: number;
+}
 
 /** 攝影機位置、注視點、歐拉角與視場角。 */
 export interface CameraPose {
@@ -145,6 +179,15 @@ export interface SceneController {
   setAnimationPlaying: (playing: boolean) => void;
   resetCamera: () => void;
   captureScreenshot: () => string | null;
+  setCameraNavMode: (mode: 'orbit' | 'walk' | 'fly') => void;
+  setAutoTour: (active: boolean) => void;
+  setTourSpeed: (speed: 0.5 | 1 | 2) => void;
+  setInspectMode: (active: boolean) => void;
+  clearInspection: () => void;
+  focusOnPoint: (point: [number, number, number], distance?: number) => void;
+  setExplorationOverlay: (active: boolean, discoveredIds: readonly string[]) => void;
+  setCameraFov: (fov: number) => void;
+  getTelemetry: () => TelemetrySnapshot;
   dispose: () => void;
 }
 

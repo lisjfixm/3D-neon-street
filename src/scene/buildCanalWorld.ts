@@ -20,6 +20,54 @@ import {
   tagMesh,
 } from './geometryBuilders';
 
+/**
+ * Attaches a low-poly curved mesh (`qualityTier: 'low'`) and a co-located
+ * cinema-grade high-polygon twin (`qualityTier: 'high'`) with identical
+ * transform, material, shadow flags, and parent group.
+ */
+function addDualTierCurvedMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  options: {
+    position?: [number, number, number] | THREE.Vector3;
+    rotation?: [number, number, number];
+    scale?: [number, number, number];
+    castShadow?: boolean;
+    receiveShadow?: boolean;
+    isEmissive?: boolean;
+  } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), {
+    isEmissive: options.isEmissive,
+    qualityTier: 'low',
+  });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), {
+    isEmissive: options.isEmissive,
+    qualityTier: 'high',
+  });
+  for (const mesh of [lowMesh, highMesh]) {
+    if (options.position) {
+      if (options.position instanceof THREE.Vector3) {
+        mesh.position.copy(options.position);
+      } else {
+        mesh.position.set(options.position[0], options.position[1], options.position[2]);
+      }
+    }
+    if (options.rotation) {
+      mesh.rotation.set(options.rotation[0], options.rotation[1], options.rotation[2]);
+    }
+    if (options.scale) {
+      mesh.scale.set(options.scale[0], options.scale[1], options.scale[2]);
+    }
+    if (options.castShadow) mesh.castShadow = true;
+    if (options.receiveShadow) mesh.receiveShadow = true;
+    parent.add(mesh);
+  }
+  return lowMesh;
+}
+
 const EMBANKMENT_Y = 1.65;
 const RAILING_HEIGHT = 1.02; // Chest height relative to 1.24m person
 const CANAL_HALF_WIDTH = 7.4; // 14.8m wide canal (main barge ~4.6m wide = ~2 shop fronts)
@@ -332,27 +380,50 @@ function createMainBarge(mats: SceneMaterialLibrary): THREE.Group {
   }
 
   // Slim cylindrical chimney + smoke collar
-  const chimney = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.45, 8), mats.metalPole));
-  chimney.position.set(-0.78, 3.85, -3.25);
-  chimney.castShadow = true;
-  const chimRing = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 8), mats.awningMagenta));
-  chimRing.position.set(-0.78, 4.32, -3.25);
-  group.add(chimney, chimRing);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.18, 0.22, 1.45, 8),
+    new THREE.CylinderGeometry(0.18, 0.22, 1.45, 28),
+    mats.metalPole,
+    { position: [-0.78, 3.85, -3.25], castShadow: true },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.24, 0.24, 0.12, 8),
+    new THREE.CylinderGeometry(0.24, 0.24, 0.12, 28),
+    mats.awningMagenta,
+    { position: [-0.78, 4.32, -3.25] },
+  );
 
   // Small angled flag on cabin mast
-  const mast = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.75, 5), mats.metalPole));
-  mast.position.set(0.95, 4.1, -3.4);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.035, 0.045, 1.75, 5),
+    new THREE.CylinderGeometry(0.035, 0.045, 1.75, 24),
+    mats.metalPole,
+    { position: [0.95, 4.1, -3.4] },
+  );
   const flag = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.38, 0.05), mats.awningTeal));
   flag.position.set(1.36, 4.65, -3.42);
   flag.rotation.y = 0.22;
   group.userData.bargeFlag = flag;
-  group.add(mast, flag);
+  group.add(flag);
 
   // 4. KEY WARM YELLOW BOW LAMP on a bow stanchion post + soft warm halo
-  const bowPost = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.55, 6), mats.metalPole));
-  bowPost.position.set(0, 1.85, len * 0.42);
-  const bowHood = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.22, 6), mats.metalPole));
-  bowHood.position.set(0, 2.66, len * 0.42);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.055, 0.075, 1.55, 6),
+    new THREE.CylinderGeometry(0.055, 0.075, 1.55, 24),
+    mats.metalPole,
+    { position: [0, 1.85, len * 0.42] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.ConeGeometry(0.32, 0.22, 6),
+    new THREE.ConeGeometry(0.32, 0.22, 28),
+    mats.metalPole,
+    { position: [0, 2.66, len * 0.42] },
+  );
   const bowLamp = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mats.pavilionCoreGlow), {
     isEmissive: true,
   });
@@ -363,25 +434,27 @@ function createMainBarge(mats: SceneMaterialLibrary): THREE.Group {
   bowHalo.position.set(0, 2.45, len * 0.44);
   bowHalo.rotation.y = 0.55;
   bowHalo.renderOrder = 3;
-  group.add(bowPost, bowHood, bowLamp, bowHalo);
+  group.add(bowLamp, bowHalo);
 
   // Coiled mooring rope on foredeck
   for (let r = 0; r < 3; r++) {
-    const ropeCoil = tagMesh(
-      new THREE.Mesh(new THREE.TorusGeometry(0.34 - r * 0.04, 0.045, 5, 10), mats.awningOchre),
+    addDualTierCurvedMesh(
+      group,
+      new THREE.TorusGeometry(0.34 - r * 0.04, 0.045, 5, 10),
+      new THREE.TorusGeometry(0.34 - r * 0.04, 0.045, 16, 36),
+      mats.awningOchre,
+      { position: [1.05, 1.18 + r * 0.075, 3.35], rotation: [Math.PI / 2, 0, 0] },
     );
-    ropeCoil.rotation.x = Math.PI / 2;
-    ropeCoil.position.set(1.05, 1.18 + r * 0.075, 3.35);
-    group.add(ropeCoil);
   }
 
   // Hanging black tire fenders along the quay-facing side (+X)
   const tireGeo = new THREE.TorusGeometry(0.28, 0.1, 5, 8);
+  const tireHighGeo = new THREE.TorusGeometry(0.28, 0.1, 16, 32);
   for (const tz of [-2.4, 0.4, 2.9]) {
-    const tire = tagMesh(new THREE.Mesh(tireGeo, mats.tireDark));
-    tire.rotation.y = Math.PI / 2;
-    tire.position.set(w * 0.5 + 0.12, 0.65, tz);
-    group.add(tire);
+    addDualTierCurvedMesh(group, tireGeo, tireHighGeo, mats.tireDark, {
+      position: [w * 0.5 + 0.12, 0.65, tz],
+      rotation: [0, Math.PI / 2, 0],
+    });
   }
 
   return group;
@@ -436,8 +509,13 @@ function createSmallBoat(mats: SceneMaterialLibrary): THREE.Group {
   group.add(oar);
 
   // Glowing warm lantern block mounted on a small stanchion at the dinghy bow (+Z)
-  const bowPost = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.72, 6), mats.metalPole));
-  bowPost.position.set(0, 0.85, len * 0.41);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.035, 0.045, 0.72, 6),
+    new THREE.CylinderGeometry(0.035, 0.045, 0.72, 24),
+    mats.metalPole,
+    { position: [0, 0.85, len * 0.41] },
+  );
   const lanternCap = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.26), mats.metalPole));
   lanternCap.position.set(0, 1.24, len * 0.41);
   const lanternGlow = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.22), mats.pavilionCoreGlow), {
@@ -450,7 +528,7 @@ function createSmallBoat(mats: SceneMaterialLibrary): THREE.Group {
   bowHalo.position.set(0, 1.1, len * 0.42);
   bowHalo.rotation.y = 0.5;
   bowHalo.renderOrder = 3;
-  group.add(bowPost, lanternCap, lanternGlow, bowHalo);
+  group.add(lanternCap, lanternGlow, bowHalo);
 
   return group;
 }
@@ -560,10 +638,13 @@ function createFishingNetRack(mats: SceneMaterialLibrary): THREE.Group {
     legB.rotation.x = -0.14;
     group.add(legA, legB);
   }
-  const topPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, w + 0.45, 6), mats.woodBrown));
-  topPole.rotation.z = Math.PI / 2;
-  topPole.position.set(0, h - 0.06, 0);
-  group.add(topPole);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.055, 0.055, w + 0.45, 6),
+    new THREE.CylinderGeometry(0.055, 0.055, w + 0.45, 24),
+    mats.woodBrown,
+    { position: [0, h - 0.06, 0], rotation: [0, 0, Math.PI / 2] },
+  );
 
   // Draped faceted low-poly fishing net panels hanging down over the crossbar
   for (let i = 0; i < 4; i++) {
@@ -661,11 +742,16 @@ function createCanalWarehouse(mats: SceneMaterialLibrary): THREE.Group {
   group.add(roof);
 
   // Rooftop slim antenna
-  const ant = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 3.2, 5), mats.metalPole));
-  ant.position.set(2.8, h + 2.4, -1.2);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.04, 0.06, 3.2, 5),
+    new THREE.CylinderGeometry(0.04, 0.06, 3.2, 24),
+    mats.metalPole,
+    { position: [2.8, h + 2.4, -1.2] },
+  );
   const antBar = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.05), mats.metalPole));
   antBar.position.set(2.8, h + 3.5, -1.2);
-  group.add(ant, antBar);
+  group.add(antBar);
 
   // 2. Wide Roller Shutter Door (partially raised) + BRIGHT WARM YELLOW DOORWAY LIGHT!
   const doorW = 3.8;
@@ -772,9 +858,14 @@ function createQuayCrane(mats: SceneMaterialLibrary): THREE.Group {
   boom.position.set(0, 6.25, 2.0);
   boom.rotation.x = -0.34;
   boom.castShadow = true;
-  const cable = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.2, 5), mats.metalPole));
-  cable.position.set(0, 5.8, 4.35);
-  group.add(boom, cable);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.025, 0.025, 2.2, 5),
+    new THREE.CylinderGeometry(0.025, 0.025, 2.2, 24),
+    mats.metalPole,
+    { position: [0, 5.8, 4.35] },
+  );
+  group.add(boom);
 
   // Glowing abstract geometric sign color block suspended / mounted on the crane mast (no text!)
   const signFrame = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.55, 1.95), mats.metalPole));
@@ -839,20 +930,37 @@ function createQuayPropsCluster(mats: SceneMaterialLibrary): THREE.Group {
     [-0.45, 0.15, mats.woodBrown] as const,
     [0.32, -0.22, mats.ductMetal] as const,
   ]) {
-    const barrel = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.86, 8), mat));
-    barrel.position.set(bx, 0.43, bz);
-    barrel.castShadow = true;
-    const hoop1 = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.06, 8), mats.metalPole));
-    hoop1.position.set(bx, 0.24, bz);
-    const hoop2 = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.06, 8), mats.metalPole));
-    hoop2.position.set(bx, 0.64, bz);
-    group.add(barrel, hoop1, hoop2);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.32, 0.3, 0.86, 8),
+      new THREE.CylinderGeometry(0.32, 0.3, 0.86, 28),
+      mat,
+      { position: [bx, 0.43, bz], castShadow: true },
+    );
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.335, 0.335, 0.06, 8),
+      new THREE.CylinderGeometry(0.335, 0.335, 0.06, 28),
+      mats.metalPole,
+      { position: [bx, 0.24, bz] },
+    );
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.335, 0.335, 0.06, 8),
+      new THREE.CylinderGeometry(0.335, 0.335, 0.06, 28),
+      mats.metalPole,
+      { position: [bx, 0.64, bz] },
+    );
   }
 
   // Bucket beside barrels
-  const bucket = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.34, 8), mats.bucketBlue));
-  bucket.position.set(-0.98, 0.17, 0.32);
-  group.add(bucket);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.19, 0.15, 0.34, 8),
+    new THREE.CylinderGeometry(0.19, 0.15, 0.34, 28),
+    mats.bucketBlue,
+    { position: [-0.98, 0.17, 0.32] },
+  );
 
   // Simplified low-poly draped fishing net (faceted folded wedge + crisscross cords)
   const netHeap = tagMesh(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), mats.netDark));
@@ -890,13 +998,18 @@ function createDistantCanalBridge(mats: SceneMaterialLibrary): THREE.Group {
     group.add(rail);
   }
   for (const bx of [-3.4, 3.4]) {
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 6), mats.metalPole));
-    pole.position.set(bx, EMBANKMENT_Y + 2.8, 1.6);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.06, 0.08, 2.2, 6),
+      new THREE.CylinderGeometry(0.06, 0.08, 2.2, 24),
+      mats.metalPole,
+      { position: [bx, EMBANKMENT_Y + 2.8, 1.6] },
+    );
     const lamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), mats.neonYellow), {
       isEmissive: true,
     });
     lamp.position.set(bx, EMBANKMENT_Y + 3.95, 1.6);
-    group.add(pole, lamp);
+    group.add(lamp);
   }
 
   return group;
@@ -1009,9 +1122,13 @@ export function buildCanalWorld(
     walkwayGroup.add(plank);
   }
   for (const pz of [-5.2, -1.6, 2.0, 5.2]) {
-    const piling = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.4, 6), mats.bargeDeck));
-    piling.position.set(-0.52, -0.35, pz);
-    walkwayGroup.add(piling);
+    addDualTierCurvedMesh(
+      walkwayGroup,
+      new THREE.CylinderGeometry(0.14, 0.16, 1.4, 6),
+      new THREE.CylinderGeometry(0.14, 0.16, 1.4, 24),
+      mats.bargeDeck,
+      { position: [-0.52, -0.35, pz] },
+    );
   }
   groundGroup.add(walkwayGroup);
 
@@ -1024,10 +1141,13 @@ export function buildCanalWorld(
 
   // Orange-red Lifebuoy mounted on the foreground stone railing
   const buoyPt = getCanalOffset(0.145, CANAL_HALF_WIDTH + 0.78, EMBANKMENT_Y + 0.62);
-  const lifebuoy = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.09, 6, 10), mats.lifebuoyOrange));
-  lifebuoy.position.copy(buoyPt.pos);
-  lifebuoy.rotation.y = buoyPt.frame.angleY + Math.PI / 2;
-  propsGroup.add(lifebuoy);
+  addDualTierCurvedMesh(
+    propsGroup,
+    new THREE.TorusGeometry(0.3, 0.09, 6, 10),
+    new THREE.TorusGeometry(0.3, 0.09, 16, 36),
+    mats.lifebuoyOrange,
+    { position: buoyPt.pos, rotation: [0, buoyPt.frame.angleY + Math.PI / 2, 0] },
+  );
 
   // Small puddles in foreground stone joints reflecting lamplight & distant glow (GPU ripple shader)
   const addStonePuddle = (t: number, lat: number, w: number, l: number, reflMat: THREE.MeshBasicMaterial) => {
@@ -1206,11 +1326,20 @@ export function buildCanalWorld(
   for (const bt of bollardTs) {
     const pt = getCanalOffset(bt, CANAL_HALF_WIDTH + 0.36, EMBANKMENT_Y);
     bollardPts.push(pt.pos.clone());
-    const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.44, 8), mats.metalPole));
-    base.position.set(pt.pos.x, EMBANKMENT_Y + 0.22, pt.pos.z);
-    const cap = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.1, 8), mats.metalPole));
-    cap.position.set(pt.pos.x, EMBANKMENT_Y + 0.48, pt.pos.z);
-    propsGroup.add(base, cap);
+    addDualTierCurvedMesh(
+      propsGroup,
+      new THREE.CylinderGeometry(0.18, 0.24, 0.44, 8),
+      new THREE.CylinderGeometry(0.18, 0.24, 0.44, 28),
+      mats.metalPole,
+      { position: [pt.pos.x, EMBANKMENT_Y + 0.22, pt.pos.z] },
+    );
+    addDualTierCurvedMesh(
+      propsGroup,
+      new THREE.CylinderGeometry(0.24, 0.2, 0.1, 8),
+      new THREE.CylinderGeometry(0.24, 0.2, 0.1, 28),
+      mats.metalPole,
+      { position: [pt.pos.x, EMBANKMENT_Y + 0.48, pt.pos.z] },
+    );
   }
 
   // Mooring ropes connecting bollards to the main barge bow & stern
@@ -1218,8 +1347,12 @@ export function buildCanalWorld(
     const mid = from.clone().lerp(to, 0.5);
     mid.y -= 0.28;
     const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
-    const rope = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.032, 4, false), mats.awningOchre));
-    propsGroup.add(rope);
+    addDualTierCurvedMesh(
+      propsGroup,
+      new THREE.TubeGeometry(curve, 8, 0.032, 4, false),
+      new THREE.TubeGeometry(curve, 24, 0.032, 14, false),
+      mats.awningOchre,
+    );
   };
   const bargeBowHook = getCanalOffset(0.195, 5.2, 1.15).pos;
   const bargeSternHook = getCanalOffset(0.275, 5.4, 1.15).pos;
@@ -1259,12 +1392,20 @@ export function buildCanalWorld(
     const pt = getCanalOffset(woodPostTs[i], CANAL_HALF_WIDTH + 0.55, EMBANKMENT_Y);
     if (i === 0) leaningPostPt = pt;
     const postH = 1.25 + (i % 2) * 0.14;
-    const post = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, postH, 7), mats.woodBrown));
-    post.position.set(pt.pos.x, EMBANKMENT_Y + postH * 0.5, pt.pos.z);
-    post.castShadow = true;
-    const band = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.1, 7), mats.metalPole));
-    band.position.set(pt.pos.x, EMBANKMENT_Y + postH - 0.18, pt.pos.z);
-    propsGroup.add(post, band);
+    addDualTierCurvedMesh(
+      propsGroup,
+      new THREE.CylinderGeometry(0.13, 0.15, postH, 7),
+      new THREE.CylinderGeometry(0.13, 0.15, postH, 28),
+      mats.woodBrown,
+      { position: [pt.pos.x, EMBANKMENT_Y + postH * 0.5, pt.pos.z], castShadow: true },
+    );
+    addDualTierCurvedMesh(
+      propsGroup,
+      new THREE.CylinderGeometry(0.145, 0.145, 0.1, 7),
+      new THREE.CylinderGeometry(0.145, 0.145, 0.1, 28),
+      mats.metalPole,
+      { position: [pt.pos.x, EMBANKMENT_Y + postH - 0.18, pt.pos.z] },
+    );
   }
 
   // Coiled mooring rope stacks resting on the stone bank beside the posts
@@ -1274,12 +1415,13 @@ export function buildCanalWorld(
   ]) {
     const pt = getCanalOffset(rt, lat, EMBANKMENT_Y);
     for (let r = 0; r < 3; r++) {
-      const coil = tagMesh(
-        new THREE.Mesh(new THREE.TorusGeometry(0.36 - r * 0.04, 0.045, 5, 10), mats.awningOchre),
+      addDualTierCurvedMesh(
+        propsGroup,
+        new THREE.TorusGeometry(0.36 - r * 0.04, 0.045, 5, 10),
+        new THREE.TorusGeometry(0.36 - r * 0.04, 0.045, 16, 36),
+        mats.awningOchre,
+        { position: [pt.pos.x, EMBANKMENT_Y + 0.045 + r * 0.075, pt.pos.z], rotation: [Math.PI / 2, 0, 0] },
       );
-      coil.rotation.x = Math.PI / 2;
-      coil.position.set(pt.pos.x, EMBANKMENT_Y + 0.045 + r * 0.075, pt.pos.z);
-      propsGroup.add(coil);
     }
   }
 
