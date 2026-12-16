@@ -4,7 +4,7 @@ import { SceneId, WorldSceneBundle } from './types';
 import { addContactShadow, createChamferedBoxGeometry, tagMesh } from './geometryBuilders';
 import { appendStaticWireframesToLayer } from './sceneOptimizer';
 
-const NEW_SCENES: readonly SceneId[] = ['greenhouse', 'amusement', 'temple', 'skyport', 'aquarium', 'crystal', 'racetrack', 'waterstage', 'rainforest', 'orbital'];
+const NEW_SCENES: readonly SceneId[] = ['greenhouse', 'amusement', 'temple', 'skyport', 'aquarium', 'crystal', 'racetrack', 'waterstage', 'rainforest', 'orbital', 'aurora'];
 const HORROR: readonly SceneId[] = ['z30', 'z32', 'z35', 'z38', 'z40', 'z43'];
 type Mat = THREE.MeshStandardMaterial;
 function box(w: number, h: number, d: number, mat: Mat, x = 0, y = h / 2, z = 0, glow = false) {

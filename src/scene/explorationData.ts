@@ -70,7 +70,7 @@ export const DEFAULT_EXPLORATION_PROGRESS: ExplorationProgress = {
 };
 
 /**
- * 68 Curated 3D Modeling Landmarks & Neon Anomalies (2 per scene across all 34 scenes).
+ * 70 Curated 3D Modeling Landmarks & Neon Anomalies (2 per scene across all 35 scenes).
  */
 export const EXPLORATION_LANDMARKS: readonly ExplorationLandmark[] = [
   // 01 street
@@ -165,6 +165,8 @@ export const EXPLORATION_LANDMARKS: readonly ExplorationLandmark[] = [
   { id: 'lm-rainforest-2', sceneId: 'rainforest', title: '雨林生態燈徑', tip: '六十四棵樹、研究小屋、流螢和巡航機營造多層生態', category: 'lighting', position: [-8, 3, 4] },
   { id: 'lm-orbital-1', sceneId: 'orbital', title: '軌道纜塔與發射環', tip: '高塔、長纜與四道旋轉發射環建立垂直城市尺度', category: 'architecture', position: [0, 18, -7] },
   { id: 'lm-orbital-2', sceneId: 'orbital', title: '升降艙與太陽能貨運站', tip: '動態升降艙、雙地面站、太陽能陣列與貨櫃區完整銜接', category: 'microlife', position: [0, 8, -3.8] },
+  { id: 'lm-aurora-1', sceneId: 'aurora', title: '極光光幕與觀測穹頂', tip: '三道加法混合光幕以雙正弦波連續波動，玻璃穹頂肋環與暖光核心相映', category: 'architecture', position: [0, 22, -10] },
+  { id: 'lm-aurora-2', sceneId: 'aurora', title: '補給纜車與雪橇巡邏', tip: '纜車沿垂弧纜線往返、雙雪橇外環巡邏、雷達掃描與蒸汽排口構成後勤動態', category: 'microlife', position: [-2, 8, -6] },
 ] as const;
 
 export const EXPLORATION_BADGES: readonly ExplorationBadge[] = [
@@ -172,10 +174,10 @@ export const EXPLORATION_BADGES: readonly ExplorationBadge[] = [
   { id: 'scout-5', title: '街角觀察員', description: '累積收錄 5 處地標', icon: 'eye' },
   { id: 'scout-15', title: '霓虹獵影者', description: '累積收錄 15 處地標', icon: 'aperture' },
   { id: 'scout-30', title: '空間建築師', description: '累積收錄 30 處地標', icon: 'layers' },
-  { id: 'scout-all', title: '全境收藏家', description: '收錄全部 68 處地標', icon: 'crown' },
+  { id: 'scout-all', title: '全境收藏家', description: '收錄全部 70 處地標', icon: 'crown' },
   { id: 'traveler-6', title: '夜城旅人', description: '造訪至少 6 個不同場景', icon: 'sparkles' },
   { id: 'traveler-18', title: '城市巡禮者', description: '造訪至少 18 個不同場景', icon: 'radar' },
-  { id: 'traveler-24', title: '全圖踏破', description: '造訪全系列 34 個場景', icon: 'trophy' },
+  { id: 'traveler-24', title: '全圖踏破', description: '造訪全系列 35 個場景', icon: 'trophy' },
   { id: 'horror-agent', title: '異常檔案調查員', description: '造訪全 6 處廢棄設施（Z30–Z43）', icon: 'shield' },
   { id: 'inspector-pro', title: '拓撲鑑識師', description: '使用 3D 物件檢視器分析 3 次以上', icon: 'cube' },
   { id: 'highpoly-fan', title: '電影高模鑑賞', description: '切換至版本 2 電影高模檢視', icon: 'zap' },

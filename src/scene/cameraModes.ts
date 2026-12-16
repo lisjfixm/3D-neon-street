@@ -10,6 +10,12 @@ export interface Vec3Tuple {
   z: number;
 }
 
+/** 自動巡覽姿態：位置與注視點，可重用輸出避免每幀配置。 */
+export interface AutoTourPose {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+
 /**
  * Clamps a camera position during Free-Walk or Drone-Fly mode so the user never clips
  * outside horror institutional room walls or falls beneath the street pavement.
@@ -53,7 +59,9 @@ export function computeAutoTourPose(
   sceneId: SceneId,
   tourTime: number,
   speed: TourSpeed = 1,
-): { position: [number, number, number]; target: [number, number, number] } {
+  out?: AutoTourPose,
+): AutoTourPose {
+  const pose: AutoTourPose = out ?? { position: [0, 0, 0], target: [0, 0, 0] };
   const hero = SCENE_CONFIGS[sceneId].presets.hero;
   const t = (Number.isFinite(tourTime) ? tourTime : 0) * speed;
 
@@ -65,14 +73,11 @@ export function computeAutoTourPose(
     const pz = Math.cos(t * 0.22) * rz + spec.depth * 0.12;
     const py = 1.68 + Math.sin(t * 0.45) * 0.08;
     const clamped = clampCameraNavPosition(sceneId, 'fly', px, py, pz);
-    return {
-      position: [clamped.x, clamped.y, clamped.z],
-      target: [
-        hero.target[0] + Math.sin(t * 0.19) * 0.35,
-        hero.target[1] + Math.cos(t * 0.31) * 0.08,
-        hero.target[2],
-      ],
-    };
+    pose.position[0] = clamped.x; pose.position[1] = clamped.y; pose.position[2] = clamped.z;
+    pose.target[0] = hero.target[0] + Math.sin(t * 0.19) * 0.35;
+    pose.target[1] = hero.target[1] + Math.cos(t * 0.31) * 0.08;
+    pose.target[2] = hero.target[2];
+    return pose;
   }
 
   const dx = hero.position[0] - hero.target[0];
@@ -83,16 +88,11 @@ export function computeAutoTourPose(
   const radius = baseRadius * (0.94 + Math.sin(t * 0.24) * 0.1);
   const py = Math.max(1.8, hero.position[1] + Math.sin(t * 0.3) * 1.15);
 
-  return {
-    position: [
-      hero.target[0] + Math.sin(angle) * radius,
-      py,
-      hero.target[2] + Math.cos(angle) * radius,
-    ],
-    target: [
-      hero.target[0] + Math.sin(t * 0.14) * 0.6,
-      hero.target[1],
-      hero.target[2] + Math.cos(t * 0.14) * 0.6,
-    ],
-  };
+  pose.position[0] = hero.target[0] + Math.sin(angle) * radius;
+  pose.position[1] = py;
+  pose.position[2] = hero.target[2] + Math.cos(angle) * radius;
+  pose.target[0] = hero.target[0] + Math.sin(t * 0.14) * 0.6;
+  pose.target[1] = hero.target[1];
+  pose.target[2] = hero.target[2] + Math.cos(t * 0.14) * 0.6;
+  return pose;
 }

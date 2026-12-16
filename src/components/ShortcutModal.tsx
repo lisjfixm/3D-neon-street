@@ -13,7 +13,7 @@ const SHORTCUT_GROUPS: ReadonlyArray<{
   {
     title: '場景導覽、導演與攝影機',
     items: [
-      { keys: 'K / /', desc: '開啟 34 場景搜尋與收藏指令面板' },
+      { keys: 'K / /', desc: '開啟 35 場景搜尋與收藏指令面板' },
       { keys: '[ / ]', desc: '切換上一個 / 下一個場景' },
       { keys: 'X', desc: '隨機跳轉至未探索場景（驚喜漫遊）' },
       { keys: '1 – 4', desc: '切換主構圖 / 特寫 / 比例 / 高空視角' },

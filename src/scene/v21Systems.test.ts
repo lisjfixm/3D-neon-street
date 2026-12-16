@@ -27,7 +27,7 @@ test('clampCameraNavPosition keeps horror interior walks strictly inside room wa
   }
 });
 
-test('computeAutoTourPose produces finite camera coordinates for all 34 scenes', () => {
+test('computeAutoTourPose produces finite camera coordinates for all 35 scenes', () => {
   const allIds = Object.keys(SCENE_CONFIGS) as SceneId[];
   for (const id of allIds) {
     const pose = computeAutoTourPose(id, 4.2, 1);
@@ -46,11 +46,11 @@ test('ATMOSPHERE_PRESETS defines 6 calibrated presets and formatting helpers han
   assert.equal(formatTriangleCount(320), '320');
 });
 
-test('EXPLORATION_LANDMARKS covers all 34 scenes with 68 unique landmarks and 28 badges', () => {
-  assert.equal(EXPLORATION_LANDMARKS.length, 68);
+test('EXPLORATION_LANDMARKS covers all 35 scenes with 70 unique landmarks and 28 badges', () => {
+  assert.equal(EXPLORATION_LANDMARKS.length, 70);
   assert.equal(EXPLORATION_BADGES.length, 28);
   const ids = new Set(EXPLORATION_LANDMARKS.map((l) => l.id));
-  assert.equal(ids.size, 68);
+  assert.equal(ids.size, 70);
   for (const sid of Object.keys(SCENE_CONFIGS) as SceneId[]) {
     assert.equal(getLandmarksForScene(sid).length, 2, `scene ${sid} should have 2 landmarks`);
   }

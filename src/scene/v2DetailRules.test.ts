@@ -101,7 +101,7 @@ test('resolveQualityVisibility cleanly isolates Version 1 low-poly and Version 2
   assert.equal(resolveQualityVisibility('high', 'high'), true);
 });
 
-test('getSceneV2MoodConfig returns valid mood grading for all 34 scenes', () => {
+test('getSceneV2MoodConfig returns valid mood grading for all 35 scenes', () => {
   const allScenes = Object.keys(SCENE_CONFIGS) as SceneId[];
   const horrorSet = new Set<SceneId>(['z30', 'z32', 'z35', 'z38', 'z40', 'z43']);
 

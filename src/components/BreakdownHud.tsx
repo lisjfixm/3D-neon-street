@@ -483,7 +483,7 @@ export const BreakdownHud: React.FC<BreakdownHudProps> = ({
             type="button"
             onClick={onOpenCommandPalette}
             className="flex items-center gap-2 rounded-xl px-2.5 py-1 text-left transition hover:bg-white/10"
-            title="開啟 34 場景搜尋面板 (K)"
+            title="開啟 35 場景搜尋面板 (K)"
           >
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${sceneLoading ? 'animate-ping' : ''}`}

@@ -10,7 +10,7 @@ type Spinner = { obj: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number; phas
 type Floater = { obj: THREE.Object3D; x: number; y: number; z: number; speed: number; phase: number; amplitude: number };
 type Scanner = { obj: THREE.Object3D; baseY: number; phase: number };
 
-const NEW_SCENES: readonly SceneId[] = ['greenhouse', 'amusement', 'temple', 'skyport', 'aquarium', 'crystal', 'racetrack', 'waterstage', 'rainforest', 'orbital'];
+const NEW_SCENES: readonly SceneId[] = ['greenhouse', 'amusement', 'temple', 'skyport', 'aquarium', 'crystal', 'racetrack', 'waterstage', 'rainforest', 'orbital', 'aurora'];
 const HORROR: readonly SceneId[] = ['z30', 'z32', 'z35', 'z38', 'z40', 'z43'];
 function box(w: number, h: number, d: number, mat: Mat, x = 0, y = 0, z = 0, glow = false) {
   const mesh = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), { isEmissive: glow }); mesh.position.set(x, y, z); return mesh;
@@ -67,6 +67,7 @@ export function attachV26MotionShowcase(sceneId: SceneId, world: WorldSceneBundl
       else if (sceneId === 'greenhouse' || sceneId === 'orbital') lane = (i % 2 ? 1 : -1) * (8.2 + (i % 3));
       else if (sceneId === 'crystal') lane = (i % 2 ? 1 : -1) * (5.8 + (i % 2));
       else if (sceneId === 'skyport') lane = (i % 2 ? 1 : -1) * 4.5;
+      else if (sceneId === 'aurora') lane = (i % 2 ? 1 : -1) * (11.8 + (i % 3));
       const w = walker(mats, i + sceneId.length, lane, i * 1.7);
       if (sceneId === 'waterstage' || sceneId === 'aquarium') { w.baseZ = 5; w.range = 7; w.groundY = 0.22; }
       if (sceneId === 'rainforest') w.groundY = 0.18;
@@ -88,6 +89,9 @@ export function attachV26MotionShowcase(sceneId: SceneId, world: WorldSceneBundl
   } else if (sceneId === 'skyport') {
     for (let i = 0; i < 3; i++) { const r = radar(mats, accent); r.position.set(-14 + i * 14, 0, -18); world.propsGroup.add(r); spinners.push({ obj: r.userData.head as THREE.Object3D, axis: 'y', speed: 0.6 + i * 0.18, phase: i }); }
     for (let i = 0; i < 4; i++) { const cart = hoverCar(mats, mats.neonYellow); cart.scale.setScalar(0.42); world.propsGroup.add(cart); orbiters.push({ group: cart, radiusX: 11, radiusZ: 5 + i, speed: 0.25, phase: i * 1.4, height: 0.5, centerZ: 4 }); }
+  } else if (sceneId === 'aurora') {
+    for (let i = 0; i < 3; i++) { const r = radar(mats, accent); r.position.set(-12 + i * 12, 0, -17); world.propsGroup.add(r); spinners.push({ obj: r.userData.head as THREE.Object3D, axis: 'y', speed: 0.5 + i * 0.15, phase: i }); }
+    for (let i = 0; i < 2; i++) { const sled = hoverCar(mats, mats.neonTeal); sled.scale.setScalar(0.45); world.propsGroup.add(sled); orbiters.push({ group: sled, radiusX: 19 + i * 2, radiusZ: 13 + i, speed: 0.2 + i * 0.05, phase: i * 2.4, height: 0.45, centerZ: -2 }); }
   } else if (sceneId === 'aquarium') {
     for (let i = 0; i < 10; i++) { const jelly = jellyfish(mats, i % 2 ? mats.neonMagenta : mats.neonCyan, i); world.propsGroup.add(jelly); floaters.push({ obj: jelly, x: -7 + (i % 5) * 3.4, y: 1.5 + (i % 4), z: -12 + Math.floor(i / 5) * 9, speed: 0.55 + i * 0.025, phase: i, amplitude: 0.7 }); }
   } else if (sceneId === 'crystal') {

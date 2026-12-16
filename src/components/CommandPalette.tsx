@@ -148,7 +148,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 onClose();
               }
             }}
-            placeholder="搜尋 34 個 3D 場景（輸入名稱或代號如 street、rooftop、z38）..."
+            placeholder="搜尋 35 個 3D 場景（輸入名稱或代號如 street、rooftop、z38）..."
             className="w-full bg-transparent text-sm text-white placeholder-slate-400 outline-none"
           />
           <button

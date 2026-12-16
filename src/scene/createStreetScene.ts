@@ -54,6 +54,7 @@ import {
 import { getSceneV2MoodConfig, resolveQualityVisibility } from './v2DetailRules';
 import { getCameraRigLimits, isHorrorInteriorSceneId } from './horrorSpecs';
 import {
+  AutoTourPose,
   CameraNavMode,
   TourSpeed,
   clampCameraNavPosition,
@@ -93,6 +94,7 @@ const WORLD_LOADERS: Record<SceneId, () => Promise<WorldBuilderFn>> = {
   waterstage: () => import('./buildV26World').then((m) => (mats, software) => m.buildV26World('waterstage', mats, software)),
   rainforest: () => import('./buildV26World').then((m) => (mats, software) => m.buildV26World('rainforest', mats, software)),
   orbital: () => import('./buildV26World').then((m) => (mats, software) => m.buildV26World('orbital', mats, software)),
+  aurora: () => import('./buildAuroraWorld').then((m) => m.buildAuroraWorld),
   z30: () => import('./buildHorrorWorlds').then((m) => m.buildZ30GuardBooth),
   z32: () => import('./buildHorrorWorlds').then((m) => m.buildZ32SharedBathroom),
   z35: () => import('./buildHorrorWorlds').then((m) => m.buildZ35TapeArchive),
@@ -106,6 +108,7 @@ const MAX_RESIDENT_WORLDS = 4;
 // Zero-GC reusable math & atmosphere instances
 const _targetPos = new THREE.Vector3();
 const _targetLook = new THREE.Vector3();
+const _tourPose: AutoTourPose = { position: [0, 0, 0], target: [0, 0, 0] };
 const _captureEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _bgColor = new THREE.Color(0x0c1026);
 const _nightFog = new THREE.FogExp2(0x0c1026, 0.01);
@@ -1008,7 +1011,7 @@ export function createStreetScene(options: CreateStreetSceneOptions): SceneContr
 
         if (autoTourActive && !transitioning) {
           tourTime += dt;
-          const pose = computeAutoTourPose(activeSceneId, tourTime, tourSpeed);
+          const pose = computeAutoTourPose(activeSceneId, tourTime, tourSpeed, _tourPose);
           const tourLambda = 3.2;
           camera.position.x = THREE.MathUtils.damp(camera.position.x, pose.position[0], tourLambda, dt);
           camera.position.y = THREE.MathUtils.damp(camera.position.y, pose.position[1], tourLambda, dt);

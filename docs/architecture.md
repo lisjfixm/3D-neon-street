@@ -13,7 +13,7 @@
 
 控制器內的 `WORLD_LOADERS`（`createStreetScene.ts`）以 `SceneId` 對應一個回傳 `Promise<WorldBuilderFn>` 的動態 `import()`。
 
-- 24 個場景：18 個街景場景 + 6 個生存恐怖室內場景（`z30`／`z32`／`z35`／`z38`／`z40`／`z43`，集中在 `buildHorrorWorlds.ts`）。
+- 35 個場景：29 個主題世界 + 6 個生存恐怖室內場景（`z30`／`z32`／`z35`／`z38`／`z40`／`z43`，集中在 `buildHorrorWorlds.ts`）。
 - 各 builder 拆分為獨立 chunk，初始主套件只載入作用中場景。
 - 已解析的 builder 模組會額外快取（`builderCache`），避免重複載入同一個模組。
 
@@ -51,7 +51,7 @@
 ## 測試
 
 - 測試執行器：`tsx --test`，指令 `npm test`，比對 `src/scene/*.test.ts`。
-- 目前 16 個測試檔、66 個用例，全數通過。
+- 測試檔與用例數以 `npm test` 實際輸出為準，全數通過。
 - 測試聚焦純函式與邊界規則：動畫相位、自訂化設定、恐怖規格、懸浮陰影、霓虹閃爍、書籤儲存、街道曲線、V2 細節規則。
 
 ## 部署 base 流程

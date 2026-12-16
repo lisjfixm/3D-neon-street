@@ -1,7 +1,7 @@
 {
-  "name": "3D Neon Street v2.6 · 34 座霓虹世界探索工坊",
-  "version": "2.6.2",
-  "description": "互動式低多邊形與電影高模 3D 場景探索工坊，涵蓋 34 座豐富霓虹世界、主題動態、精雕道具、自由漫遊／導演巡禮、3D 物件檢視器與 68 地標夜鏡探索圖鑑。",
+  "name": "3D Neon Street v2.7 · 35 座霓虹世界探索工坊",
+  "version": "2.7.0",
+  "description": "互動式低多邊形與電影高模 3D 場景探索工坊，涵蓋 35 座豐富霓虹世界、主題動態、精雕道具、自由漫遊／導演巡禮、3D 物件檢視器與 70 地標夜鏡探索圖鑑。",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

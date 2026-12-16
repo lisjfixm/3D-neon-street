@@ -3,6 +3,7 @@ import { SceneMaterialLibrary } from './materials';
 import { DynamicWireframeItem, SceneId, WorldSceneBundle } from './types';
 import { addContactShadow, buildLayerEdgeWireframes, createChamferedBoxGeometry, tagMesh } from './geometryBuilders';
 import { addGroundReflectionBand, buildNeonNightSky } from './neonSceneHelpers';
+import { getGlowSpriteTexture } from './sceneOptimizer';
 
 export type V26SceneId = Extract<SceneId, 'greenhouse' | 'amusement' | 'temple' | 'skyport' | 'aquarium' | 'crystal' | 'racetrack' | 'waterstage' | 'rainforest' | 'orbital'>;
 type Mat = THREE.MeshStandardMaterial;
@@ -29,16 +30,11 @@ function beam(a: THREE.Vector3, b: THREE.Vector3, radius: number, mat: Mat, emis
   const delta = b.clone().sub(a); const m = cyl(radius, radius, delta.length(), mat, 0, 0, 0, 8, emissive);
   m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize()); return m;
 }
-function glowTexture() {
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64; const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.25, 'rgba(255,255,255,.65)'); grad.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(canvas);
-}
 function particleField(color: number, count: number, spread: [number, number, number], seed: number) {
   const rand = seeded(seed); const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) { positions[i * 3] = (rand() - 0.5) * spread[0]; positions[i * 3 + 1] = rand() * spread[1]; positions[i * 3 + 2] = (rand() - 0.5) * spread[2]; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const mat = new THREE.PointsMaterial({ color, size: 0.18, map: glowTexture(), transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending });
+  const mat = new THREE.PointsMaterial({ color, size: 0.18, map: getGlowSpriteTexture(), transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending });
   const pts = new THREE.Points(geo, mat); pts.userData.isOverlay = true; return pts;
 }
 function building(mats: SceneMaterialLibrary, w: number, h: number, d: number, seed = 1) {

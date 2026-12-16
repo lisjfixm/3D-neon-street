@@ -37,6 +37,23 @@ function getSoftParticleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+let _glowSpriteTexture: THREE.CanvasTexture | null = null;
+
+/** v2.6+ 粒子場共用的加法光暈 sprite：只建一次，跨世界逐出存活。 */
+export function getGlowSpriteTexture(): THREE.CanvasTexture {
+  if (_glowSpriteTexture) return _glowSpriteTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(255,255,255,.65)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+  _glowSpriteTexture = new THREE.CanvasTexture(canvas);
+  return _glowSpriteTexture;
+}
+
 /**
  * Normalizes a BufferGeometry into a non-indexed geometry with strictly matching
  * position, normal, and uv attributes so BufferGeometryUtils.mergeGeometries succeeds reliably.
@@ -375,6 +392,10 @@ export function disposeSharedOptimizerResources(): void {
   if (_softParticleTexture) {
     _softParticleTexture.dispose();
     _softParticleTexture = null;
+  }
+  if (_glowSpriteTexture) {
+    _glowSpriteTexture.dispose();
+    _glowSpriteTexture = null;
   }
 }
 

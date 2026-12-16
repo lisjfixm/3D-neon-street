@@ -30,6 +30,7 @@ export type SceneId =
   | 'waterstage'
   | 'rainforest'
   | 'orbital'
+  | 'aurora'
   | 'z30'
   | 'z32'
   | 'z35'
@@ -1117,6 +1118,21 @@ export const SCENE_CONFIGS: Record<SceneId, SceneMetadataConfig> = {
     },
   },
   ...EXPANSION_SCENE_CONFIGS,
+  aurora: {
+    id: 'aurora',
+    shortLabel: '29 · 極光冰原站',
+    title: '極光冰原站與觀測穹頂 · 豐富互動 3D 場景',
+    accentHex: '#2dd4bf',
+    accentTextHex: '#081020',
+    scaleSummary: ['前中後景完整', '極光光幕波動', '纜車與雪橇動態', '雙品質建模'],
+    layerLabels: { focal: '觀測穹頂與纜車線', surround: '冰稜山脊與研究艙', ground: '雪原跑道與結冰湖', props: '補給設備與極光研究', scaleGrid: '比例網格' },
+    presets: {
+      hero: { id: 'hero', label: '主構圖', description: '穹頂、纜車線與三道極光光幕的完整夜雪構圖', position: [-15, 11.5, 23], target: [0, 5.5, -6], fov: 55 },
+      focal: { id: 'focal', label: '地標特寫', description: '玻璃穹頂肋環、暖光核心與冰晶簇細節', position: [-7.5, 6.2, 11], target: [0, 3.4, -6], fov: 46 },
+      scale: { id: 'scale', label: '比例透視', description: '人視高度觀看雪橇、補給箱與結冰湖尺度', position: [-2, 2.2, 15], target: [0, 2.6, -5], fov: 52 },
+      aerial: { id: 'aerial', label: '高空塊體', description: '俯瞰穹頂、跑道、湖區與外環冰稜分區', position: [-24, 28, 27], target: [0, 1.5, -7], fov: 47 },
+    },
+  },
   z30: {
     id: 'z30',
     shortLabel: 'Z30 · 警衛崗',
