@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createV2RainCurtain } from './aaaShaders';
-import { createChamferedBoxGeometry, tagMesh } from './geometryBuilders';
+import { tagMesh } from './geometryBuilders';
 import { SceneMaterialLibrary } from './materials';
 import { HORROR_ROOM_SPECS, isHorrorInteriorSceneId } from './horrorSpecs';
 import { createSoftMoteField, mergeLayerWireframeGroup, optimizeStaticLayer } from './sceneOptimizer';
@@ -20,6 +20,69 @@ const _scl = new THREE.Vector3();
 const _localCenter = new THREE.Vector3();
 const _localSize = new THREE.Vector3();
 const _worldCenter = new THREE.Vector3();
+
+/**
+ * High-poly Version 2 beveled architectural block with smooth multi-segment bevels and rounded corners.
+ * Pivoted at bottom-center (y = 0..height, centered in X and Z).
+ */
+function createV2BeveledBoxGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  bevel = 0.04,
+  bevelSegments = 4,
+  curveSegments = 12,
+): THREE.BufferGeometry {
+  const b = Math.min(bevel, width * 0.2, depth * 0.2, height * 0.2);
+  const hw = Math.max(0.002, width * 0.5 - b);
+  const hd = Math.max(0.002, depth * 0.5 - b);
+  const r = Math.min(b * 0.65, hw * 0.45, hd * 0.45);
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hd);
+  shape.lineTo(hw - r, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+  shape.lineTo(hw, hd - r);
+  shape.quadraticCurveTo(hw, hd, hw - r, hd);
+  shape.lineTo(-hw + r, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+  shape.lineTo(-hw, -hd + r);
+  shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+  shape.closePath();
+
+  const extrudeDepth = Math.max(0.01, height - b * 2);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: extrudeDepth,
+    bevelEnabled: true,
+    bevelThickness: b,
+    bevelSize: b,
+    bevelSegments,
+    curveSegments,
+  });
+
+  // Rotate so extrusion runs upward along +Y, and bottom sits cleanly at y = 0
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, b, 0);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Centered high-poly Version 2 beveled architectural block (y = -height/2..+height/2).
+ * Drop-in replacement for rough flat-box architectural trim, belts, sills, lintels, and caps.
+ */
+function createV2CenteredBeveledBoxGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  bevel = 0.018,
+  bevelSegments = 4,
+  curveSegments = 12,
+): THREE.BufferGeometry {
+  const geo = createV2BeveledBoxGeometry(width, height, depth, bevel, bevelSegments, curveSegments);
+  geo.translate(0, -height * 0.5, 0);
+  return geo;
+}
 
 function isInsideDynamicBranch(obj: THREE.Object3D, stopRoot: THREE.Object3D): boolean {
   let curr: THREE.Object3D | null = obj;
@@ -378,29 +441,39 @@ export function buildHighQualityUpgradeFromCandidates(
     mood.ledAccent === 'cyan' ? mats.neonMagenta : mats.neonCyan;
 
   // Shared unit geometries cloned/scaled cleanly per detail (disposed after batch merge)
-  const tuftGeo = new THREE.IcosahedronGeometry(0.5, 1);
-  const collarGeo = new THREE.CylinderGeometry(0.5, 0.58, 1, 10);
-  const ringGeo = new THREE.CylinderGeometry(0.54, 0.54, 1, 10);
-  const pipeGeo = new THREE.CylinderGeometry(0.042, 0.042, 1, 6);
-  const branchGeo = new THREE.CylinderGeometry(0.04, 0.075, 1, 5);
+  const tuftGeo = new THREE.IcosahedronGeometry(0.5, 2);
+  const collarGeo = new THREE.CylinderGeometry(0.5, 0.58, 1, 24);
+  const ringGeo = new THREE.CylinderGeometry(0.54, 0.54, 1, 24);
+  const pipeGeo = new THREE.CylinderGeometry(0.042, 0.042, 1, 16);
+  const branchGeo = new THREE.CylinderGeometry(0.04, 0.075, 1, 14);
+  const torusRingGeo = new THREE.TorusGeometry(0.48, 0.11, 16, 32);
+  torusRingGeo.rotateX(Math.PI / 2);
+  const beaconGeo = new THREE.SphereGeometry(0.075, 20, 16);
+  const acFanGrilleGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.04, 24);
   // Smooth open frustum cylinder gives artifact-free vertex normals for Fresnel volumetric edge softening
-  const volConeGeo = new THREE.CylinderGeometry(0.14, 1.0, 1.0, 20, 1, true);
-  // Ribbed cylindrical rooftop water tower LatheGeometry template
+  const volConeGeo = new THREE.CylinderGeometry(0.14, 1.0, 1.0, 36, 4, true);
+  // Ribbed cylindrical rooftop water tower LatheGeometry template (high-poly V2 profile)
   const waterTankPts = [
     new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.46, 0.0),
-    new THREE.Vector2(0.48, 0.06),
+    new THREE.Vector2(0.45, 0.0),
+    new THREE.Vector2(0.48, 0.03),
+    new THREE.Vector2(0.48, 0.08),
     new THREE.Vector2(0.46, 0.14),
-    new THREE.Vector2(0.49, 0.34),
+    new THREE.Vector2(0.49, 0.32),
+    new THREE.Vector2(0.49, 0.35),
     new THREE.Vector2(0.46, 0.38),
-    new THREE.Vector2(0.49, 0.64),
+    new THREE.Vector2(0.49, 0.62),
+    new THREE.Vector2(0.49, 0.65),
     new THREE.Vector2(0.46, 0.68),
-    new THREE.Vector2(0.48, 0.88),
-    new THREE.Vector2(0.52, 0.92),
-    new THREE.Vector2(0.28, 1.12),
+    new THREE.Vector2(0.48, 0.86),
+    new THREE.Vector2(0.52, 0.90),
+    new THREE.Vector2(0.52, 0.94),
+    new THREE.Vector2(0.40, 1.04),
+    new THREE.Vector2(0.24, 1.15),
+    new THREE.Vector2(0.10, 1.21),
     new THREE.Vector2(0.0, 1.24),
   ];
-  const waterTankGeo = new THREE.LatheGeometry(waterTankPts, 16);
+  const waterTankGeo = new THREE.LatheGeometry(waterTankPts, 32);
   const shadowPlaneGeo = new THREE.PlaneGeometry(1, 1);
   shadowPlaneGeo.rotateX(-Math.PI / 2);
   const glowPlaneGeo = new THREE.PlaneGeometry(1, 1);
@@ -485,7 +558,7 @@ export function buildHighQualityUpgradeFromCandidates(
       // Double-stepped chamfered crown cornice + parapet coping
       const corniceLower = tagMesh(
         new THREE.Mesh(
-          createChamferedBoxGeometry(w + 0.2, 0.16, d + 0.2, 0.035),
+          createV2BeveledBoxGeometry(w + 0.2, 0.16, d + 0.2, 0.035, 4, 12),
           trimMat,
         ),
       );
@@ -496,7 +569,7 @@ export function buildHighQualityUpgradeFromCandidates(
 
       const copingCap = tagMesh(
         new THREE.Mesh(
-          createChamferedBoxGeometry(w + 0.08, 0.1, d + 0.08, 0.02),
+          createV2BeveledBoxGeometry(w + 0.08, 0.1, d + 0.08, 0.02, 4, 12),
           mats.roofDark,
         ),
       );
@@ -529,7 +602,7 @@ export function buildHighQualityUpgradeFromCandidates(
       for (let s = 1; s < plan.stories; s++) {
         const seamY = -h * 0.5 + s * (h / plan.stories);
         const belt = tagMesh(
-          new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.09, d + 0.12), trimMat),
+          new THREE.Mesh(createV2CenteredBeveledBoxGeometry(w + 0.12, 0.09, d + 0.12, 0.018, 4, 12), trimMat),
         );
         belt.position.set(0, seamY, 0);
         belt.receiveShadow = true;
@@ -540,8 +613,8 @@ export function buildHighQualityUpgradeFromCandidates(
       if (plan.hasPilasters) {
         const pilW = Math.min(0.19, Math.min(w, d) * 0.058);
         const pilH = h - 0.18;
-        const pilGeo = new THREE.BoxGeometry(pilW, pilH, pilW);
-        const capGeo = new THREE.BoxGeometry(pilW + 0.06, 0.12, pilW + 0.06);
+        const pilGeo = createV2CenteredBeveledBoxGeometry(pilW, pilH, pilW, Math.min(0.022, pilW * 0.18), 4, 12);
+        const capGeo = createV2CenteredBeveledBoxGeometry(pilW + 0.06, 0.12, pilW + 0.06, 0.022, 4, 12);
         const ox = w * 0.5 - pilW * 0.2;
         const oz = d * 0.5 - pilW * 0.2;
         for (const sx of [-1, 1]) {
@@ -564,7 +637,7 @@ export function buildHighQualityUpgradeFromCandidates(
       if (plan.hasPlinth) {
         const plinth = tagMesh(
           new THREE.Mesh(
-            createChamferedBoxGeometry(w + 0.18, 0.28, d + 0.18, 0.035),
+            createV2BeveledBoxGeometry(w + 0.18, 0.28, d + 0.18, 0.035, 4, 12),
             cornerMat,
           ),
         );
@@ -605,8 +678,8 @@ export function buildHighQualityUpgradeFromCandidates(
           const acBox = tagMesh(
             new THREE.Mesh(
               onZFace
-                ? createChamferedBoxGeometry(0.68, 0.44, 0.32, 0.025)
-                : createChamferedBoxGeometry(0.32, 0.44, 0.68, 0.025),
+                ? createV2BeveledBoxGeometry(0.68, 0.44, 0.32, 0.025, 4, 12)
+                : createV2BeveledBoxGeometry(0.32, 0.44, 0.68, 0.025, 4, 12),
               mats.concreteLight,
             ),
           );
@@ -616,15 +689,10 @@ export function buildHighQualityUpgradeFromCandidates(
           acBox.castShadow = true;
           holder.add(acBox);
 
-          // Dark recessed fan louver grille on AC front
-          const fanGrille = tagMesh(
-            new THREE.Mesh(
-              onZFace
-                ? new THREE.BoxGeometry(0.34, 0.3, 0.04)
-                : new THREE.BoxGeometry(0.04, 0.3, 0.34),
-              mats.metalPole,
-            ),
-          );
+          // Dark recessed circular fan louver grille on AC front
+          const fanGrille = tagMesh(new THREE.Mesh(acFanGrilleGeo.clone(), mats.metalPole));
+          if (onZFace) fanGrille.rotation.x = Math.PI / 2;
+          else fanGrille.rotation.z = Math.PI / 2;
           fanGrille.position.set(
             onZFace ? ax - 0.1 : ax + faceSign * 0.15,
             acY,
@@ -655,22 +723,27 @@ export function buildHighQualityUpgradeFromCandidates(
         const rz = (pseudoRand() - 0.5) * Math.max(0.4, d - hvacD - 1.2);
 
         const hvacBody = tagMesh(
-          new THREE.Mesh(createChamferedBoxGeometry(hvacW, hvacH, hvacD, 0.04), mats.ductMetal),
+          new THREE.Mesh(createV2BeveledBoxGeometry(hvacW, hvacH, hvacD, 0.04, 4, 12), mats.ductMetal),
         );
         hvacBody.position.set(rx, h * 0.5 + 0.08, rz);
         hvacBody.castShadow = true;
         hvacBody.receiveShadow = true;
         holder.add(hvacBody);
 
-        // Rooftop fan shroud ring on top of HVAC unit
+        // Rooftop fan shroud ring + curved torus rim on top of HVAC unit
         const fanRing = tagMesh(new THREE.Mesh(collarGeo.clone(), mats.metalPole));
         fanRing.scale.set(hvacW * 0.52, 0.14, hvacW * 0.52);
         fanRing.position.set(rx, h * 0.5 + hvacH + 0.14, rz);
         holder.add(fanRing);
 
+        const fanLip = tagMesh(new THREE.Mesh(torusRingGeo.clone(), mats.ductMetal));
+        fanLip.scale.set(hvacW * 0.52, 0.38, hvacW * 0.52);
+        fanLip.position.set(rx, h * 0.5 + hvacH + 0.21, rz);
+        holder.add(fanLip);
+
         // Side duct elbow trunk
         const duct = tagMesh(
-          new THREE.Mesh(new THREE.BoxGeometry(hvacW * 0.45, 0.26, 0.26), mats.metalPole),
+          new THREE.Mesh(createV2CenteredBeveledBoxGeometry(hvacW * 0.45, 0.26, 0.26, 0.03, 4, 12), mats.metalPole),
         );
         duct.position.set(rx + hvacW * 0.58, h * 0.5 + 0.26, rz);
         holder.add(duct);
@@ -723,14 +796,14 @@ export function buildHighQualityUpgradeFromCandidates(
         mast.position.set(mx, h * 0.5 + 0.08 + mastH * 0.5, mz);
         holder.add(mast);
 
-        const crossBar = tagMesh(
-          new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.045), mats.ductMetal),
-        );
+        const crossBar = tagMesh(new THREE.Mesh(pipeGeo.clone(), mats.ductMetal));
+        crossBar.scale.set(0.55, 0.62, 0.55);
+        crossBar.rotation.z = Math.PI / 2;
         crossBar.position.set(mx, h * 0.5 + mastH * 0.72, mz);
         holder.add(crossBar);
 
         const beacon = tagMesh(
-          new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), mats.neonMagenta),
+          new THREE.Mesh(beaconGeo.clone(), mats.neonMagenta),
           { isEmissive: true },
         );
         beacon.position.set(mx, h * 0.5 + 0.1 + mastH, mz);
@@ -782,7 +855,7 @@ export function buildHighQualityUpgradeFromCandidates(
 
         // Beveled dark steel billboard frame + glowing geometric cyber neon graphics
         const frame = tagMesh(
-          new THREE.Mesh(createChamferedBoxGeometry(boardW, boardH, 0.16, 0.03), mats.metalPole),
+          new THREE.Mesh(createV2BeveledBoxGeometry(boardW, boardH, 0.16, 0.03, 4, 12), mats.metalPole),
         );
         frame.position.set(0, 0, 0);
         frame.castShadow = true;
@@ -838,8 +911,8 @@ export function buildHighQualityUpgradeFromCandidates(
           const deck = tagMesh(
             new THREE.Mesh(
               onZFace
-                ? new THREE.BoxGeometry(feSpan, 0.075, feDepth)
-                : new THREE.BoxGeometry(feDepth, 0.075, feSpan),
+                ? createV2CenteredBeveledBoxGeometry(feSpan, 0.075, feDepth, 0.014, 4, 12)
+                : createV2CenteredBeveledBoxGeometry(feDepth, 0.075, feSpan, 0.014, 4, 12),
               mats.metalPole,
             ),
           );
@@ -847,15 +920,11 @@ export function buildHighQualityUpgradeFromCandidates(
           deck.castShadow = true;
           holder.add(deck);
 
-          // Front safety handrail + vertical balusters
-          const rail = tagMesh(
-            new THREE.Mesh(
-              onZFace
-                ? new THREE.BoxGeometry(feSpan, 0.04, 0.04)
-                : new THREE.BoxGeometry(0.04, 0.04, feSpan),
-              mats.metalPole,
-            ),
-          );
+          // Front safety tubular handrail + vertical balusters
+          const rail = tagMesh(new THREE.Mesh(pipeGeo.clone(), mats.metalPole));
+          rail.scale.set(0.5, feSpan, 0.5);
+          if (onZFace) rail.rotation.z = Math.PI / 2;
+          else rail.rotation.x = Math.PI / 2;
           rail.position.set(onZFace ? alongShift : outFront, ly + 0.56, onZFace ? outFront : alongShift);
           holder.add(rail);
 
@@ -905,7 +974,7 @@ export function buildHighQualityUpgradeFromCandidates(
       const holder = createHolder();
       const fascia = tagMesh(
         new THREE.Mesh(
-          createChamferedBoxGeometry(w + 0.14, 0.095, d + 0.14, 0.022),
+          createV2BeveledBoxGeometry(w + 0.14, 0.095, d + 0.14, 0.022, 4, 12),
           mats.metalPole,
         ),
       );
@@ -974,13 +1043,15 @@ export function buildHighQualityUpgradeFromCandidates(
       // Projecting angled stone sill
       const sillW = facesZ ? span + 0.16 : frameDepth + 0.06;
       const sillD = facesZ ? frameDepth + 0.06 : span + 0.16;
-      const sill = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(sillW, 0.075, sillD), mats.curb));
+      const sill = tagMesh(
+        new THREE.Mesh(createV2CenteredBeveledBoxGeometry(sillW, 0.075, sillD, 0.015, 4, 12), mats.curb),
+      );
       sill.position.set(0, -h * 0.5 - 0.028, 0);
       holder.add(sill);
 
       // Projecting dark metal rain-drip lintel hood
       const lintel = tagMesh(
-        new THREE.Mesh(new THREE.BoxGeometry(sillW, 0.068, sillD * 0.94), mats.metalPole),
+        new THREE.Mesh(createV2CenteredBeveledBoxGeometry(sillW, 0.068, sillD * 0.94, 0.014, 4, 12), mats.metalPole),
       );
       lintel.position.set(0, h * 0.5 + 0.028, 0);
       holder.add(lintel);
@@ -1047,8 +1118,8 @@ export function buildHighQualityUpgradeFromCandidates(
         const deck = tagMesh(
           new THREE.Mesh(
             facesZ
-              ? createChamferedBoxGeometry(balSpan, 0.09, balDepth, 0.018)
-              : createChamferedBoxGeometry(balDepth, 0.09, balSpan, 0.018),
+              ? createV2BeveledBoxGeometry(balSpan, 0.09, balDepth, 0.018, 4, 12)
+              : createV2BeveledBoxGeometry(balDepth, 0.09, balSpan, 0.018, 4, 12),
             mats.curb,
           ),
         );
@@ -1061,15 +1132,11 @@ export function buildHighQualityUpgradeFromCandidates(
         deck.receiveShadow = true;
         holder.add(deck);
 
-        // Front metallic top handrail bar
-        const topRail = tagMesh(
-          new THREE.Mesh(
-            facesZ
-              ? new THREE.BoxGeometry(balSpan - 0.04, 0.042, 0.042)
-              : new THREE.BoxGeometry(0.042, 0.042, balSpan - 0.04),
-            mats.metalPole,
-          ),
-        );
+        // Front metallic tubular top handrail bar
+        const topRail = tagMesh(new THREE.Mesh(pipeGeo.clone(), mats.metalPole));
+        topRail.scale.set(0.52, balSpan - 0.04, 0.52);
+        if (facesZ) topRail.rotation.z = Math.PI / 2;
+        else topRail.rotation.x = Math.PI / 2;
         topRail.position.set(
           facesZ ? 0 : frontOffset,
           -h * 0.5 + railH,
@@ -1077,16 +1144,12 @@ export function buildHighQualityUpgradeFromCandidates(
         );
         holder.add(topRail);
 
-        // Side return handrails
+        // Side return tubular handrails
         for (const side of [-1, 1]) {
-          const sideRail = tagMesh(
-            new THREE.Mesh(
-              facesZ
-                ? new THREE.BoxGeometry(0.04, 0.04, balDepth)
-                : new THREE.BoxGeometry(balDepth, 0.04, 0.04),
-              mats.metalPole,
-            ),
-          );
+          const sideRail = tagMesh(new THREE.Mesh(pipeGeo.clone(), mats.metalPole));
+          sideRail.scale.set(0.48, balDepth, 0.48);
+          if (facesZ) sideRail.rotation.x = Math.PI / 2;
+          else sideRail.rotation.z = Math.PI / 2;
           sideRail.position.set(
             facesZ ? side * (balSpan * 0.5 - 0.03) : outOffset,
             -h * 0.5 + railH,
@@ -1151,9 +1214,9 @@ export function buildHighQualityUpgradeFromCandidates(
       plinthUpper.position.set(0, -h * 0.5 + 0.27, 0);
       holder.add(plinthUpper);
 
-      // Decorative top collar neck ring
-      const neck = tagMesh(new THREE.Mesh(ringGeo.clone(), mats.metalPole));
-      neck.scale.set(diam + 0.1, 0.085, diam + 0.1);
+      // Decorative sculpted torus top collar neck ring
+      const neck = tagMesh(new THREE.Mesh(torusRingGeo.clone(), mats.metalPole));
+      neck.scale.set(diam + 0.08, 0.42, diam + 0.08);
       neck.position.set(0, h * 0.5 - Math.min(0.28, h * 0.12), 0);
       holder.add(neck);
       continue;
@@ -1266,14 +1329,14 @@ export function buildHighQualityUpgradeFromCandidates(
       budgetVehicle--;
       const holder = createHolder();
       const trim = tagMesh(
-        new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.075, d + 0.06), mats.ductMetal),
+        new THREE.Mesh(createV2CenteredBeveledBoxGeometry(w + 0.06, 0.075, d + 0.06, 0.015, 4, 12), mats.ductMetal),
       );
       trim.position.set(0, -h * 0.14, 0);
       holder.add(trim);
 
       const roofRail = tagMesh(
         new THREE.Mesh(
-          createChamferedBoxGeometry(w * 0.82, 0.055, d * 0.82, 0.015),
+          createV2BeveledBoxGeometry(w * 0.82, 0.055, d * 0.82, 0.015, 4, 12),
           mats.metalPole,
         ),
       );
@@ -1285,8 +1348,8 @@ export function buildHighQualityUpgradeFromCandidates(
       const spoiler = tagMesh(
         new THREE.Mesh(
           alongZ
-            ? new THREE.BoxGeometry(w * 0.82, 0.06, 0.12)
-            : new THREE.BoxGeometry(0.12, 0.06, d * 0.82),
+            ? createV2CenteredBeveledBoxGeometry(w * 0.82, 0.06, 0.12, 0.015, 4, 12)
+            : createV2CenteredBeveledBoxGeometry(0.12, 0.06, d * 0.82, 0.015, 4, 12),
           mats.metalPole,
         ),
       );
@@ -1314,7 +1377,7 @@ export function buildHighQualityUpgradeFromCandidates(
 
       const cap = tagMesh(
         new THREE.Mesh(
-          createChamferedBoxGeometry(w + 0.065, 0.06, d + 0.065, 0.016),
+          createV2BeveledBoxGeometry(w + 0.065, 0.06, d + 0.065, 0.016, 4, 12),
           capMat,
         ),
       );
@@ -1369,7 +1432,7 @@ export function buildHighQualityUpgradeFromCandidates(
         mid.y -= Math.min(0.95, Math.sqrt(bestDistSq) * 0.065);
         const curve = new THREE.CatmullRomCurve3([pA, mid, pB]);
         const cable = tagMesh(
-          new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.018, 5, false), mats.metalPole),
+          new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.018, 12, false), mats.metalPole),
         );
         detailLayers.props.add(cable);
       }
@@ -1424,6 +1487,9 @@ export function buildHighQualityUpgradeFromCandidates(
   ringGeo.dispose();
   pipeGeo.dispose();
   branchGeo.dispose();
+  torusRingGeo.dispose();
+  beaconGeo.dispose();
+  acFanGrilleGeo.dispose();
   volConeGeo.dispose();
   waterTankGeo.dispose();
   steamPlaneGeo.dispose();

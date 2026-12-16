@@ -16,6 +16,29 @@ const CEILING_Y = 3.85;
 const RAILING_H = 0.96; // Waist-height railing along ramp
 
 /**
+ * Adds a low-poly (`qualityTier: 'low'`) curved mesh alongside a co-located
+ * high-polygon twin (`qualityTier: 'high'`) with identical transform, material,
+ * shadow flags, and parent group.
+ */
+function addDualTierCurvedMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  options: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, mat), { ...options, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, mat), { ...options, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Low-poly parking barrier block (black & safety-yellow striped solid).
  */
 function createBarrierBlock(mats: SceneMaterialLibrary): THREE.Group {
@@ -42,38 +65,45 @@ function createSafetyCornerProps(mats: SceneMaterialLibrary): THREE.Group {
 
   // Two matte dark steel oil drums
   const drumGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.92, 8);
-  const drum1 = tagMesh(new THREE.Mesh(drumGeo, mats.containerTeal));
-  drum1.position.set(-0.45, 0.46, 0.12);
-  drum1.castShadow = true;
-  const drum2 = tagMesh(new THREE.Mesh(drumGeo, mats.stoneEmbankmentDark));
-  drum2.position.set(0.28, 0.46, -0.18);
-  drum2.castShadow = true;
+  const drumHighGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.92, 28);
+  addDualTierCurvedMesh(group, drumGeo, drumHighGeo, mats.containerTeal, (m) => {
+    m.position.set(-0.45, 0.46, 0.12);
+    m.castShadow = true;
+  });
+  addDualTierCurvedMesh(group, drumGeo, drumHighGeo, mats.stoneEmbankmentDark, (m) => {
+    m.position.set(0.28, 0.46, -0.18);
+    m.castShadow = true;
+  });
 
   // Rib bands on drums
+  const bandGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.05, 8);
+  const bandHighGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.05, 28);
   for (const [dx, dz] of [
     [-0.45, 0.12],
     [0.28, -0.18],
   ]) {
     for (const ry of [0.28, 0.64]) {
-      const band = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 8), mats.metalPole));
-      band.position.set(dx, ry, dz);
-      group.add(band);
+      addDualTierCurvedMesh(group, bandGeo, bandHighGeo, mats.metalPole, (m) => {
+        m.position.set(dx, ry, dz);
+      });
     }
   }
-  group.add(drum1, drum2);
 
   // Red fire extinguisher stand & two slim cylinders
   const stand = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.62, 0.12, 0.42, 0.03), mats.metalPole));
   stand.position.set(1.05, 0, 0.15);
   group.add(stand);
 
+  const extGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.52, 7);
+  const extHighGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.52, 24);
   for (const fx of [0.9, 1.2]) {
-    const body = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.52, 7), mats.fireRed));
-    body.position.set(fx, 0.38, 0.15);
-    body.castShadow = true;
+    addDualTierCurvedMesh(group, extGeo, extHighGeo, mats.fireRed, (m) => {
+      m.position.set(fx, 0.38, 0.15);
+      m.castShadow = true;
+    });
     const nozzle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.12), mats.metalPole));
     nozzle.position.set(fx, 0.68, 0.17);
-    group.add(body, nozzle);
+    group.add(nozzle);
   }
 
   addContactShadow(group, mats, 2.4, 1.3, 0.012);
@@ -219,11 +249,13 @@ export function buildGarageWorld(
     }
 
     // Twin slim exposed cable conduits along the inner column edge
+    const pipeLowGeo = new THREE.CylinderGeometry(0.055, 0.055, 76, 6);
+    const pipeHighGeo = new THREE.CylinderGeometry(0.055, 0.055, 76, 24);
     for (const cy of [CEILING_Y - 0.54, CEILING_Y - 0.72]) {
-      const pipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 76, 6), mats.metalPole));
-      pipe.rotation.x = Math.PI / 2;
-      pipe.position.set(bx + (bx > 0 ? -0.46 : 0.46), cy, -24);
-      focalGroup.add(pipe);
+      addDualTierCurvedMesh(focalGroup, pipeLowGeo, pipeHighGeo, mats.metalPole, (m) => {
+        m.rotation.x = Math.PI / 2;
+        m.position.set(bx + (bx > 0 ? -0.46 : 0.46), cy, -24);
+      });
     }
   }
 
@@ -260,10 +292,12 @@ export function buildGarageWorld(
     });
     chev.rotation.z = Math.PI / 4;
     chev.position.x = 0.36;
+    const rodLowGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.65, 5);
+    const rodHighGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.65, 24);
     for (const rx of [-0.48, 0.48]) {
-      const rod = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.65, 5), mats.metalPole));
-      rod.position.set(rx, 0.45, 0);
-      g.add(rod);
+      addDualTierCurvedMesh(g, rodLowGeo, rodHighGeo, mats.metalPole, (m) => {
+        m.position.set(rx, 0.45, 0);
+      });
     }
     g.add(housing, panel, chev);
     focalGroup.add(g);

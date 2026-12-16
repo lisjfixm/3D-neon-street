@@ -24,6 +24,28 @@ import { createSmallPlanterPot } from './microDetails';
 const TABLE_H = 0.86; // Stall table to waist
 
 /**
+ * Adds a dual-tier curved mesh pair: preserves the original low-poly mesh for V1 (`qualityTier: 'low'`)
+ * and attaches a co-located high-polygon twin for V2 (`qualityTier: 'high'`) with identical transform & flags.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...tagOptions, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...tagOptions, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Low-poly night flea market stall: slim dark metal frame posts, waist-high wooden display table,
  * draped cloth block, faceted awning/umbrella roof, warm bulb string, magenta/cyan neon edge strip,
  * and simplified stacked small goods blocks.
@@ -87,18 +109,32 @@ function createFleaMarketStall(
   g.add(rackFrameL, rackFrameR, rackBar);
 
   if (useUmbrella) {
-    // Faceted octagonal market umbrella
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 2.85, 6), mats.metalPole));
-    pole.position.set(-0.1, 1.42, 0);
-    const umbrella = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(2.05, 0.72, 6), canopyMat));
-    umbrella.position.set(-0.1, 2.75, 0);
-    umbrella.castShadow = true;
+    // Faceted octagonal market umbrella (dual-tier low/high poly)
+    addDualTierMesh(
+      g,
+      new THREE.CylinderGeometry(0.055, 0.065, 2.85, 6),
+      new THREE.CylinderGeometry(0.055, 0.065, 2.85, 24),
+      mats.metalPole,
+      (m) => {
+        m.position.set(-0.1, 1.42, 0);
+      },
+    );
+    addDualTierMesh(
+      g,
+      new THREE.ConeGeometry(2.05, 0.72, 6),
+      new THREE.ConeGeometry(2.05, 0.72, 28),
+      canopyMat,
+      (m) => {
+        m.position.set(-0.1, 2.75, 0);
+        m.castShadow = true;
+      },
+    );
     // Neon strip wrapped vertically on umbrella post
     const postNeon = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.08), neonMat), {
       isEmissive: true,
     });
     postNeon.position.set(-0.04, 1.72, 0);
-    g.add(pole, umbrella, postNeon);
+    g.add(postNeon);
   } else {
     // 4 slim metal canopy posts + sloped low-poly stall canopy + neon front fascia strip
     for (const [px, pz] of [
@@ -235,8 +271,12 @@ export function buildMarketWorld(
       const p1 = new THREE.Vector3(0, 2.42, (sz + stallZs[i + 1]) * 0.5);
       const p2 = new THREE.Vector3(3.8, 2.85, stallZs[i + 1]);
       const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
-      const wire = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole));
-      targetGrp.add(wire);
+      addDualTierMesh(
+        targetGrp,
+        new THREE.TubeGeometry(curve, 10, 0.018, 4, false),
+        new THREE.TubeGeometry(curve, 30, 0.018, 12, false),
+        mats.metalPole,
+      );
 
       for (let b = 1; b <= 5; b++) {
         const pt = curve.getPoint(b / 6);

@@ -1,0 +1,123 @@
+================================================================================
+3D NEON STREET v2.1.0 — SUPER AUTONOMOUS UPGRADE ROADMAP (10 MAJOR x 10 SUBTASKS)
+================================================================================
+
+[MAJOR TASK 1] Core Bug Audit, Build Compatibility & Resource Lifecycle Hardening
+  1.1 Fix package.json vite/esbuild peer dependency conflict & Node 18+/20+/22+ compatibility; bump to v2.1.0
+  1.2 Fix miniLifeActs.ts hoverShadowGeo missing keepSharedGeometry() causing GPU buffer disposal on LRU eviction
+  1.3 Fix sceneOptimizer.ts optimizeStaticLayer ignoring geo.userData.keepOnDispose before calling dispose()
+  1.4 Fix App.tsx keyboard shortcuts firing when Ctrl/Meta/Alt modifiers are held
+  1.5 Fix App.tsx in-memory savedViews exceeding MAX_SAVED_VIEWS cap
+  1.6 Fix createStreetScene.ts setCameraPreset race while target scene chunk is still loading
+  1.7 Fix index.html favicon path to ./favicon.svg for GitHub Pages subpath deployment
+  1.8 Audit src/scene/acts/*.ts for shared geometry lifecycle & zero per-frame allocations
+  1.9 Update metadata.json and index.html metadata to v2.1.0
+  1.10 Verify Wave 1 baseline: npm install, npm run lint, npm test, npm run build
+
+[MAJOR TASK 2] Core 3D Vehicle, Character & Street Asset High-Poly Sculpting (highPolyModels.ts)
+  2.1 Upgrade attachHighPolyCar: 5-spoke concave alloy rims, ventilated rotors & brake calipers
+  2.2 Upgrade attachHighPolyCar: illuminated interior dashboard console, steering wheel & twin bucket seats
+  2.3 Upgrade attachHighPolyCar: sculpted fender side vents, door handle recesses & metallic rocker trim
+  2.4 Upgrade attachHighPolyCar: rear license plate recess with warm LED lamp & subtle underbody accent strip
+  2.5 Upgrade attachHighPolyPedestrian: messenger bag/backpack, jacket collar bevels, boot soles & handheld phone glow
+  2.6 Upgrade attachHighPolyLamppost: fluted flanged base with anchor bolts, finial, dual control box & service hatch
+  2.7 Upgrade attachHighPolyVendingMachine: illuminated coin/card reader, dispenser flap, condenser grille & drink rows
+  2.8 Upgrade attachHighPolyBicycle: front wire basket, chainring/crank, rear rack, mudguards & dynamo lights
+  2.9 Upgrade attachHighPolyNeonSign: transformer junction box, ceramic tube standoffs, tension rods & power conduit
+  2.10 Verify tagHigh, shadow casting, view-mode overrides & clean disposal across all upgraded models
+
+[MAJOR TASK 3] New Procedural 3D Hero Prop Library (src/scene/sculptedPropsV21.ts)
+  3.1 createTrafficSignalGantry: beveled mast, cantilever arm, 3-aspect hooded signal head & controller cabinet
+  3.2 createSculptedRamenCart: timber frame, spoked wheels, curved noren panels, steaming cauldron & stools
+  3.3 createUtilityTransformerPole: tapered pole, twin crossarms, lathe porcelain insulators & transformer drum
+  3.4 createNeonWayfinderTotem: monolithic kiosk, recessed holo map glass, glowing crown & status bars
+  3.5 createClassicPayphoneBooth: ribbed glass enclosure, roof lightbox, handset cradle & coin box
+  3.6 createRooftopExhaustTurbine: galvanized duct plinth, shroud ring, multi-blade fan & safety louver
+  3.7 createStreetArcadeCabinet: upright CRT cabinet, glowing marquee, slanted bezel, joystick deck & coin door
+  3.8 createHarborBollardCluster: cast-iron twin-horn bollard, coiled rope torus, life-ring cabinet & dock marker
+  3.9 createHorrorCctvConsoleRack: 19-inch steel rack, dual CRT monitors with scanline glow & rear cable loom
+  3.10 createHorrorBioContainmentPod: bolted flanged base/cap, thick glass cylinder, glowing core & pressure gauge
+
+[MAJOR TASK 4] New Modular Micro-Life Animation Acts (src/scene/acts/)
+  4.1 trafficSignalAct.ts: zero-GC red/amber/green synchronized traffic signal phase machine
+  4.2 steamVentAct.ts: pooled rising street manhole & stall steam puffs (zero per-frame allocations)
+  4.3 cctvSweepAct.ts: articulated security camera pan sweep, blinking red REC LED & scan cone
+  4.4 courierDroneAct.ts: quad-rotor neon courier drone with cargo pod, spinning rotors, strobe & hover shadow
+  4.5 floatingLanternAct.ts: drifting sky/water warm lanterns with gentle sway & core breathing glow
+  4.6 exhaustFanAct.ts: rotating rooftop/industrial exhaust turbine blades
+  4.7 Wire V2.1 sculpted props & acts into all 18 Neon City scenes
+  4.8 Unlock & wire V2.1 sculpted horror props & cctvSweepAct into all 6 Abandoned Facility scenes (Z30-Z43)
+  4.9 Verify ActHandle compliance, zero-GC update loops & shared geometry protection
+  4.10 Add unit tests for new pure phase/sweep math helpers
+
+[MAJOR TASK 5] Interactive 3D Exploration: Free-Walk / Drone Fly & Cinematic Auto-Tour
+  5.1 Create src/scene/cameraModes.ts: Orbit, First-Person Walk, Drone Fly & Auto-Tour math state machine
+  5.2 Implement smooth velocity damping, Shift sprint & horror interior bounding-box collision clamping
+  5.3 Implement Cinematic Auto-Tour (T key) with curated per-scene orbit/dolly paths & speed presets (0.5x/1x/2x)
+  5.4 Implement cross-scene Showcase Tour auto-advance option
+  5.5 Ensure user mouse drag gracefully cancels Auto-Tour without camera snapping
+  5.6 Expose setCameraNavMode, setAutoTour, setTourSpeed & getTelemetry on SceneController
+  5.7 Add ergonomic keyboard shortcuts: F, T, [, ], K or /, I, P, M, ?
+  5.8 Synchronize HUD state with controller camera navigation & tour modes
+  5.9 Ensure seamless Orbit <-> Walk/Fly camera pose & OrbitControls target handoff
+  5.10 Write src/scene/cameraModes.test.ts unit tests
+
+[MAJOR TASK 6] Interactive 3D Object Inspector & Real-Time Atmosphere Director
+  6.1 Implement 3D Raycasting Object Inspector mode (I key) without interfering with normal orbiting
+  6.2 Render sleek cyan 3D bounding-box highlight around selected mesh with automatic cleanup
+  6.3 Compute real 3D modeling metrics: layer, triangles, vertices, world W x H x D (m) & PBR roughness/metalness
+  6.4 Add 1-click "Focus on Object" smooth camera transition from inspector card
+  6.5 Create src/scene/atmospherePresets.ts: 6 instant curated atmosphere presets
+  6.6 Extend LightingSettings & controller with live fogScale, exposureScale & rainIntensity
+  6.7 Add scalable dynamic outdoor rain curtain overlay (respecting horror interiors & clay mode)
+  6.8 Upgrade Scene Customizer with 1-click Randomize Inspiration action
+  6.9 Persist atmosphere/customizer preferences cleanly
+  6.10 Write src/scene/atmospherePresets.test.ts unit tests
+
+[MAJOR TASK 7] Playability Core: "Night Lens" 48-Landmark Exploration & Achievement System
+  7.1 Create src/scene/explorationData.ts: 48 curated 3D landmarks/anomalies (2 per scene across all 24 scenes)
+  7.2 Render subtle diegetic 3D pulsing diamond beacons only when Exploration Mode is active
+  7.3 Support clicking 3D beacons (or walking near them) to scan & collect with feedback toast & chime
+  7.4 Auto-track visited scenes (X / 24) & discovered landmarks (Y / 48)
+  7.5 Design 12 Photographer & Modeler milestone badges with 100% pure inline SVG icons (zero emojis)
+  7.6 Add "Guide Camera" hint action for undiscovered landmarks
+  7.7 Persist exploration progress in localStorage with validation & reset support
+  7.8 Build collapsible Explore Codex drawer (progress bar, current scene landmarks, SVG badge wall)
+  7.9 Add non-intrusive discovery toast notification
+  7.10 Write src/scene/explorationData.test.ts unit tests
+
+[MAJOR TASK 8] Procedural Web Audio Ambient Soundscape Engine (src/utils/ambientAudio.ts)
+  8.1 Build zero-dependency Web Audio API procedural soundscape synthesizer
+  8.2 Synthesize Neon City night ambience: filtered pink-noise rain/breeze + 60Hz/120Hz neon hum
+  8.3 Synthesize Horror Facility ambience (Z30-Z43): resonant room-tone drone + ballast buzz
+  8.4 Crossfade ambience profile dynamically on scene change & scale rain noise with rainIntensity
+  8.5 Add subtle procedural UI SFX: shutter click, sonar discovery chime & glass click
+  8.6 Default muted (autoplay-safe), 1-click toggle via header button or M key
+  8.7 Add master volume slider inside Atmosphere/Lighting drawer
+  8.8 Suspend/resume AudioContext on document visibility change & dispose cleanly on unmount
+  8.9 Graceful fallback when Web Audio is unavailable
+  8.10 Add unit test for audio profile selection logic
+
+[MAJOR TASK 9] Comprehensive UI/UX Overhaul: Uncluttered Single-Row Dock, Command Palette & Zero-Emoji Vector UI
+  9.1 Redesign BreakdownHud.tsx: remove permanent 18-button scene grid so >88% viewport stays open
+  9.2 Build compact Top-Left Scene Pill with v2.1.0 badge, Prev/Next steppers & Command Palette trigger
+  9.3 Build src/components/CommandPalette.tsx (K / /): search 24 scenes, series tabs, completion dots & quick actions
+  9.4 Streamline bottom dock into a crisp single-row frosted-glass bar with collapsible drawers
+  9.5 Build src/components/InspectorCard.tsx floating 3D mesh breakdown card
+  9.6 Build src/components/TelemetryPill.tsx optional live FPS/DrawCalls/Triangles/Camera readout (P key)
+  9.7 Build src/components/ShortcutModal.tsx (?) keyboard shortcut reference overlay
+  9.8 Enforce strict 100% Zero-Emoji Vector UI across all markup, icons, badges & favicons
+  9.9 Refine src/index.css with slim dark scrollbars, frosted glass utilities & responsive polish
+  9.10 Ensure full ARIA accessibility & layered Escape key dismissal
+
+[MAJOR TASK 10] Full Verification, Headless Chromium E2E Testing, Docs & Final ZIP Packaging
+  10.1 Update README.md & docs/architecture.md for v2.1.0
+  10.2 Verify npm run lint (tsc --noEmit) exits with 0 errors
+  10.3 Verify npm test passes 100% (all 66 baseline + all new v2.1.0 unit tests)
+  10.4 Verify both npm run build and VITE_BASE=/3D-neon-street/ npm run build succeed cleanly
+  10.5 Run automated zero-emoji scan across entire codebase
+  10.6 Run headless Chromium E2E check: 0 console errors, 0 page errors, live WebGL canvas rendering
+  10.7 Run headless Chromium interactive verification: scene switching, Command Palette, Q/I/T/H, Explore & Atmosphere
+  10.8 Clean workspace & confirm no stray temporary files
+  10.9 Package final 3D-neon-street-v2.1.0.zip (complete source + docs + dist, excluding node_modules/.git) & test integrity
+  10.10 Present 3D-neon-street-v2.1.0.zip via file delivery tool with structured summary

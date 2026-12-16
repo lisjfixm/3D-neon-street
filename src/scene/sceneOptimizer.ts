@@ -200,7 +200,9 @@ export function optimizeStaticLayer(layerGroup: THREE.Group): void {
       }
     });
     for (const geo of removedGeos) {
-      geo.dispose();
+      if (geo.userData?.keepOnDispose !== true) {
+        geo.dispose();
+      }
     }
   }
 

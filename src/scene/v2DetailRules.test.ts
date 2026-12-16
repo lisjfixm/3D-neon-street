@@ -6,7 +6,7 @@ import {
   getSceneV2MoodConfig,
   resolveQualityVisibility,
 } from './v2DetailRules';
-import { SceneId } from './types';
+import { SCENE_CONFIGS, SceneId } from './types';
 
 test('classifyV2Candidate routes architectural structures, windows, posts, and props accurately', () => {
   assert.equal(
@@ -101,33 +101,8 @@ test('resolveQualityVisibility cleanly isolates Version 1 low-poly and Version 2
   assert.equal(resolveQualityVisibility('high', 'high'), true);
 });
 
-test('getSceneV2MoodConfig returns valid mood grading for all 24 scenes', () => {
-  const allScenes: SceneId[] = [
-    'street',
-    'rooftop',
-    'canal',
-    'station',
-    'dock',
-    'skybar',
-    'garage',
-    'village',
-    'konbini',
-    'boardwalk',
-    'cinema',
-    'gasstation',
-    'courtyard',
-    'riverside',
-    'overpass',
-    'library',
-    'terminal',
-    'market',
-    'z30',
-    'z32',
-    'z35',
-    'z38',
-    'z40',
-    'z43',
-  ];
+test('getSceneV2MoodConfig returns valid mood grading for all 34 scenes', () => {
+  const allScenes = Object.keys(SCENE_CONFIGS) as SceneId[];
   const horrorSet = new Set<SceneId>(['z30', 'z32', 'z35', 'z38', 'z40', 'z43']);
 
   for (const id of allScenes) {

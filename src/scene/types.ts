@@ -20,6 +20,16 @@ export type SceneId =
   | 'library'
   | 'terminal'
   | 'market'
+  | 'greenhouse'
+  | 'amusement'
+  | 'temple'
+  | 'skyport'
+  | 'aquarium'
+  | 'crystal'
+  | 'racetrack'
+  | 'waterstage'
+  | 'rainforest'
+  | 'orbital'
   | 'z30'
   | 'z32'
   | 'z35'
@@ -69,15 +79,49 @@ export interface LightingSettings {
   keyLightIntensity: number;
   neonGlowIntensity: number;
   flickerIntensity: number;
+  fogScale?: number;
+  exposureScale?: number;
+  rainIntensity?: number;
 }
 
-/** 預設燈光：環境／主光／霓虹皆滿倍率，閃爍強度 0.3。 */
+/** 預設燈光：環境／主光／霓虹皆滿倍率，閃爍強度 0.3，霧氣與曝光 1.0，微雨 0.2。 */
 export const DEFAULT_LIGHTING_SETTINGS: LightingSettings = {
   ambientIntensity: 1,
   keyLightIntensity: 1,
   neonGlowIntensity: 1,
   flickerIntensity: 0.3,
+  fogScale: 1,
+  exposureScale: 1,
+  rainIntensity: 0.2,
 };
+
+/** 3D 物件檢視器解析出的網格與 PBR 資訊。 */
+export interface InspectedObjectInfo {
+  name: string;
+  layer: SceneLayerName | 'detail';
+  triangles: number;
+  vertices: number;
+  dimensions: [number, number, number];
+  materialType: string;
+  roughness: number | null;
+  metalness: number | null;
+  isEmissive: boolean;
+  center: [number, number, number];
+  radius: number;
+}
+
+/** 即時渲染效能與相機遙測快照。 */
+export interface TelemetrySnapshot {
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  cameraPos: [number, number, number];
+  fov: number;
+  yawDeg?: number;
+  altitude?: number;
+}
 
 /** 攝影機位置、注視點、歐拉角與視場角。 */
 export interface CameraPose {
@@ -145,8 +189,49 @@ export interface SceneController {
   setAnimationPlaying: (playing: boolean) => void;
   resetCamera: () => void;
   captureScreenshot: () => string | null;
+  setCameraNavMode: (mode: 'orbit' | 'walk' | 'fly') => void;
+  setAutoTour: (active: boolean) => void;
+  setTourSpeed: (speed: 0.5 | 1 | 2) => void;
+  setInspectMode: (active: boolean) => void;
+  clearInspection: () => void;
+  focusOnPoint: (point: [number, number, number], distance?: number) => void;
+  setExplorationOverlay: (active: boolean, discoveredIds: readonly string[]) => void;
+  setCameraFov: (fov: number) => void;
+  getTelemetry: () => TelemetrySnapshot;
   dispose: () => void;
 }
+
+type ExpansionSceneId = Extract<SceneId, 'greenhouse' | 'amusement' | 'temple' | 'skyport' | 'aquarium' | 'crystal' | 'racetrack' | 'waterstage' | 'rainforest' | 'orbital'>;
+
+const EXPANSION_SCENE_CONFIGS = ([
+  ['greenhouse', '19 · 雲頂植物園', '雲頂植物園與生態穹頂', '#4ade80', '生態穹頂', '立體種植與科研棧道'],
+  ['amusement', '20 · 幻光遊樂園', '幻光摩天輪與深夜遊樂園', '#fb7185', '摩天輪與旋轉木馬', '遊戲攤位與巡遊燈車'],
+  ['temple', '21 · 山城神社', '山城神社與千燈參道', '#fbbf24', '鳥居與本殿', '石階參道與祈願繪馬'],
+  ['skyport', '22 · 磁浮航空港', '磁浮航空港與垂直起降場', '#38bdf8', '空港航站與航班塔', '磁浮穿梭機與登機橋'],
+  ['aquarium', '23 · 深海穹頂館', '深海穹頂館與海底隧道', '#22d3ee', '鯨鯊穹頂與海底隧道', '珊瑚研究池與觀景廊'],
+  ['crystal', '24 · 晶礦能源谷', '晶礦能源谷與採掘基地', '#a78bfa', '晶簇反應爐', '採掘吊架與輸送管線'],
+  ['racetrack', '25 · 懸浮賽車場', '懸浮賽車場與霓虹維修區', '#f43f5e', '立體賽道與起跑門', '維修倉與觀眾看台'],
+  ['waterstage', '26 · 水上劇場', '水上劇場與浮動水幕舞台', '#f472b6', '水幕舞台與觀景座席', '浮橋燈船與後台碼頭'],
+  ['rainforest', '27 · 雨林木棧城', '雨林木棧城與樹冠居所', '#34d399', '樹冠高塔與空中廊橋', '雨林居所與生態燈徑'],
+  ['orbital', '28 · 軌道電梯站', '軌道電梯站與天際發射環', '#818cf8', '軌道纜塔與發射環', '地面站與貨運月台'],
+] as const).reduce((configs, [id, shortLabel, title, accentHex, focal, props], index) => {
+  configs[id] = {
+    id,
+    shortLabel,
+    title: `${title} · 豐富互動 3D 場景`,
+    accentHex,
+    accentTextHex: '#081020',
+    scaleSummary: ['前中後景完整', '專屬動態系統', '高密度主題道具', '雙品質建模'],
+    layerLabels: { focal, surround: '遠景建築與地貌', ground: '地坪道路與水面', props, scaleGrid: '比例網格' },
+    presets: {
+      hero: { id: 'hero', label: '主構圖', description: '完整主地標、前景引導線與多層次城市背景', position: [-15, 11.5, 23], target: [0, 3.1, -4], fov: 50 },
+      focal: { id: 'focal', label: '地標特寫', description: `${focal}的結構、材質與霓虹細節`, position: [-7.5, 6.2, 11], target: [0, 3.4, -4], fov: 46 },
+      scale: { id: 'scale', label: '比例透視', description: '人視高度觀看主題道具、動線與空間尺度', position: [-2, 2.2, 15], target: [0, 2.6, -5], fov: 52 },
+      aerial: { id: 'aerial', label: '高空塊體', description: '俯瞰功能分區、道路系統、主地標與外圍環境', position: [-24, 28, 27], target: [0, 1.5, -7], fov: 47 },
+    },
+  };
+  return configs;
+}, {} as Record<ExpansionSceneId, SceneMetadataConfig>);
 
 export const SCENE_CONFIGS: Record<SceneId, SceneMetadataConfig> = {
   street: {
@@ -1031,6 +1116,7 @@ export const SCENE_CONFIGS: Record<SceneId, SceneMetadataConfig> = {
       },
     },
   },
+  ...EXPANSION_SCENE_CONFIGS,
   z30: {
     id: 'z30',
     shortLabel: 'Z30 · 警衛崗',

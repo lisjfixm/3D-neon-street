@@ -31,6 +31,29 @@ import { createWoodBench } from './neonSceneHelpers';
 import { createSmallPlanterPot } from './microDetails';
 
 /**
+ * Attaches a cinema-grade high-polygon twin (qualityTier: 'high') co-located with a low-poly mesh.
+ */
+function addHighPolyTwin(
+  parent: THREE.Object3D,
+  lowMesh: THREE.Mesh,
+  highGeo: THREE.BufferGeometry,
+  options: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, lowMesh.material), {
+    ...options,
+    qualityTier: 'high',
+  });
+  highMesh.position.copy(lowMesh.position);
+  highMesh.rotation.copy(lowMesh.rotation);
+  highMesh.scale.copy(lowMesh.scale);
+  highMesh.castShadow = lowMesh.castShadow;
+  highMesh.receiveShadow = lowMesh.receiveShadow;
+  highMesh.renderOrder = lowMesh.renderOrder;
+  parent.add(highMesh);
+  return highMesh;
+}
+
+/**
  * Low-poly night market awning stall interior: stall mat, square wooden table & benches,
  * stacked cargo crates, and small bowls/bottles.
  */
@@ -79,17 +102,25 @@ function createMarketAwningInterior(mats: SceneMaterialLibrary, variant: number)
   // Rows of tiny ceramic bowls & colored bottle blocks on the table
   const bottleMats = [mats.neonCyan, mats.awningOchre, mats.neonMagenta, mats.containerTeal];
   for (let i = 0; i < 3; i++) {
-    const bowl = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.05, 0.07, 6), mats.ceramicCream));
+    const bowl = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.05, 0.07, 6), mats.ceramicCream), {
+      qualityTier: 'low',
+    });
     bowl.position.set(-0.56 + i * 0.21, 0.78, -0.1);
     group.add(bowl);
+    addHighPolyTwin(group, bowl, new THREE.CylinderGeometry(0.085, 0.05, 0.07, 24));
   }
   for (let i = 0; i < 3; i++) {
     const bMat = bottleMats[(i + variant) % bottleMats.length];
+    const isBottleEmissive = bMat === mats.neonCyan || bMat === mats.neonMagenta;
     const bottle = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.19, 6), bMat), {
-      isEmissive: bMat === mats.neonCyan || bMat === mats.neonMagenta,
+      isEmissive: isBottleEmissive,
+      qualityTier: 'low',
     });
     bottle.position.set(-0.52 + i * 0.16, 0.84, 0.22);
     group.add(bottle);
+    addHighPolyTwin(group, bottle, new THREE.CylinderGeometry(0.032, 0.04, 0.19, 24), {
+      isEmissive: isBottleEmissive,
+    });
   }
 
   // Stacked market cargo boxes beside the table inside the awning bay
@@ -117,10 +148,16 @@ function createMarketPushcart(mats: SceneMaterialLibrary): THREE.Group {
   // Two large faceted side wheels + rear stand legs
   const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.1, 8);
   wheelGeo.rotateZ(Math.PI / 2);
+  const highWheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.1, 32);
+  highWheelGeo.rotateZ(Math.PI / 2);
+  const highHubGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.14, 24);
+  highHubGeo.rotateZ(Math.PI / 2);
   for (const wx of [-0.6, 0.6]) {
-    const wheel = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark));
+    const wheel = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark), { qualityTier: 'low' });
     wheel.position.set(wx, 0.32, 0.12);
-    const hub = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 6).rotateZ(Math.PI / 2), mats.ductMetal));
+    const hub = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 6).rotateZ(Math.PI / 2), mats.ductMetal), {
+      qualityTier: 'low',
+    });
     hub.position.set(wx, 0.32, 0.12);
     const handle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.72), mats.benchWood));
     handle.position.set(wx * 0.68, 0.72, -1.16);
@@ -128,6 +165,8 @@ function createMarketPushcart(mats: SceneMaterialLibrary): THREE.Group {
     const leg = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.44, 0.07), mats.metalPole));
     leg.position.set(wx * 0.7, 0.22, -0.66);
     group.add(wheel, hub, handle, leg);
+    addHighPolyTwin(group, wheel, highWheelGeo);
+    addHighPolyTwin(group, hub, highHubGeo);
   }
 
   // Stacked market crates & small bottle color blocks inside cart bed
@@ -136,13 +175,16 @@ function createMarketPushcart(mats: SceneMaterialLibrary): THREE.Group {
   const cargoB = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.5, 0.36, 0.52, 0.04), mats.awningTeal));
   cargoB.position.set(0.18, 0.94, -0.32);
   cargoB.rotation.y = 0.16;
-  const lampPost = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.85, 5), mats.metalPole));
+  const lampPost = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.85, 5), mats.metalPole), {
+    qualityTier: 'low',
+  });
   lampPost.position.set(0.45, 1.32, 0.72);
   const lampGlow = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mats.neonYellow), {
     isEmissive: true,
   });
   lampGlow.position.set(0.45, 1.72, 0.72);
   group.add(cargoA, cargoB, lampPost, lampGlow);
+  addHighPolyTwin(group, lampPost, new THREE.CylinderGeometry(0.025, 0.03, 0.85, 24));
 
   addContactShadow(group, mats, 1.65, 2.35, 0.014);
   return group;
@@ -162,7 +204,11 @@ function createStreetBulbString(
   const mid = pA.clone().lerp(pB, 0.5);
   mid.y -= sag;
   const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
-  group.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole)));
+  const wire = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole), {
+    qualityTier: 'low',
+  });
+  group.add(wire);
+  addHighPolyTwin(group, wire, new THREE.TubeGeometry(curve, 32, 0.018, 12, false));
 
   const bulbGeo = new THREE.OctahedronGeometry(0.085, 0);
   for (let i = 1; i <= bulbCount; i++) {
@@ -566,13 +612,18 @@ export function buildStreetWorld(
   for (let i = 0; i < manholeTs.length; i++) {
     const lateral = i % 2 === 0 ? -1.0 : 1.15;
     const pt = getStreetOffsetPoint(manholeTs[i], lateral, 0.014);
-    const disc = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.03, 10), mats.manhole));
+    const disc = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.03, 10), mats.manhole), {
+      qualityTier: 'low',
+    });
     disc.position.copy(pt.position);
     const innerRing = tagMesh(
       new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 8), mats.metalPole),
+      { qualityTier: 'low' },
     );
     innerRing.position.set(pt.position.x, 0.016, pt.position.z);
     roadGroup.add(disc, innerRing);
+    addHighPolyTwin(roadGroup, disc, new THREE.CylinderGeometry(0.46, 0.48, 0.03, 32));
+    addHighPolyTwin(roadGroup, innerRing, new THREE.CylinderGeometry(0.32, 0.32, 0.04, 28));
   }
 
   // =========================================================================

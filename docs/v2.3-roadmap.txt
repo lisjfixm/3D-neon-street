@@ -1,0 +1,121 @@
+# 3D Neon Street v2.3.0 超級自主升級計畫（10 大任務 × 10 子任務 = 100 項）
+
+## 大任務 1：深度程式碼健檢與細微 Bug 徹底修復
+- [x] 1.1 修復 `createStreetScene.ts` 在 Walk/Fly 模式下切換視窗 (`window.blur`) 導致 WASD 按鍵卡死持續移動的細微 Bug
+- [x] 1.2 修復 Photo Studio 匯出 PNG 截圖未套用即時底片濾鏡與 2.39:1 電影寬幕遮罩的所見即所得（WYSIWYG）落差
+- [x] 1.3 修復 `BreakdownHud.tsx` 窄螢幕下限時勘景挑戰計時膠囊被 `hidden md:flex` 隱藏的響應式顯示問題
+- [x] 1.4 修復 `photoStudio.ts` URL 深連結未完整保存 `filter` 與 `fov` 鏡頭參數的問題
+- [x] 1.5 修復 `createStreetScene.ts` 鏡頭平滑過渡與導演運鏡播放在使用者手動拖曳或滾輪介入時未即時讓權的競態問題
+- [x] 1.6 修復 `ModelGalleryModal.tsx` 切換分類後若原選中模型不在新分類內，左側清單高亮狀態未同步對齊的細節
+- [x] 1.7 修復 `CommandPalette.tsx` 鍵盤方向鍵選取超出捲動視窗時未自動捲動至可見範圍 (`scrollIntoView`) 的問題
+- [x] 1.8 修復 `createStreetScene.ts` 切換至室內恐怖場景時若原開啟高雨勢設定，室外雨絲未徹底靜音/隱藏的細節
+- [x] 1.9 升級 `package.json`、`metadata.json`、`index.html` 版本號至 `v2.3.0` 並同步中繼描述
+- [x] 1.10 擴充 `createStreetScene.ts` 遙測快照加入即時攝影機方位角 (`yawDeg`) 與高度 (`altitude`) 供羅盤膠囊使用
+
+## 大任務 2：既有核心高模 3D 物件三次精雕升級 (`highPolyModels.ts`)
+- [x] 2.1 跑車高模升級：新增車頂賽博計程車／巡邏光條燈箱與雙側前擋雨刷臂
+- [x] 2.2 跑車高模升級：新增前後發光金屬車牌框與輪框內側紅光煞車卡鉗
+- [x] 2.3 行人高模升級：新增立體衣領／連帽兜輪廓與臉部發光賽博智慧護目鏡
+- [x] 2.4 行人高模升級：新增右手握持發光行動終端微光細節
+- [x] 2.5 長椅高模升級：新增鑄鐵捲花側扶手與椅面下方隱藏式暖青氣氛燈條
+- [x] 2.6 販賣機高模升級：新增前透明冷藏陳列窗框與內部三排多色飲品罐陣列
+- [x] 2.7 路燈高模升級：新增燈桿中段 Wi-Fi 雙天線中繼盒與底部反光警示環
+- [x] 2.8 行道樹高模升級：新增樹基盤根支撐結構與樹冠外緣垂掛暖光串燈珠
+- [x] 2.9 確保所有新增高模子網格皆正確標註 `v2` 層級並於低模模式完全零開銷隱藏
+- [x] 2.10 確保所有臨時幾何體完整 `dispose()` 避免 GPU 記憶體洩漏
+
+## 大任務 3：新建 10 款 V2.3 程序化精雕主角 3D 模型 (`sculptedPropsV23.ts`)
+- [x] 3.1 建構 `createCyberHoverTaxi`：雙側 VTOL 懸浮推進艙、流線座艙玻璃、車頂發光燈箱與底部推進噴口
+- [x] 3.2 建構 `createCapsuleHotelPodStack`：雙層堆疊賽博膠囊旅館艙體、圓角舷窗、側梯與發光房號燈牌
+- [x] 3.3 建構 `createStreetToriiNeonGate`：雙弧笠木鳥居結構、朱紅發光霓虹管框與橫樑燈飾
+- [x] 3.4 建構 `createElevatedMonorailCar`：流線高架單軌車廂、全景前擋風玻璃、轉向架裙板與發光路線燈帶
+- [x] 3.5 建構 `createHarborCargoCrane`：A 型桁架港灣起重機、高架駕駛室、懸吊吊具與頂部警示燈
+- [x] 3.6 建構 `createNeonRamenVendingKiosk`：無人自動拉麵亭、弧形雨棚、發光菜單燈箱、雙高腳凳與排煙管
+- [x] 3.7 建構 `createCyberPoliceKobanBox`：未來街角交番亭、斜角簷棚、旋轉紅色警燈球與發光徽章
+- [x] 3.8 建構 `createRooftopHelipadBeacon`：八角停機坪甲板、立體 H 標誌、8 顆環形進場導引燈與風向袋桅桿
+- [x] 3.9 建構 `createHorrorCryoStasisChamber`：Z 系列低溫休眠艙、厚重法蘭艙門、雙冷卻劑鋼瓶與生命徵象螢幕
+- [x] 3.10 建構 `createHorrorSurgicalLampRig`：Z 系列天花懸臂無影手術燈、平衡配重臂與 6 聯發光燈盤
+
+## 大任務 4：新建 5 組 V2.3 微動態系統與全 24 場景佈署
+- [x] 4.1 建立 `src/scene/acts/v23ActsPhase.ts` 純數學相位函式（懸浮擺動、單軌往復、進場燈跑馬、警燈旋轉、低溫艙脈衝）
+- [x] 4.2 建立 `src/scene/acts/v23Acts.ts` 實作 `createHoverTaxiPatrolAct`（VTOL 懸浮車微幅上下浮動與推進脈衝）
+- [x] 4.3 實作 `createMonorailShuttleAct`（高架單軌車廂平滑往復行駛動畫）
+- [x] 4.4 實作 `createHelipadBeaconPulseAct`（8 顆停機坪進場燈依序跑馬閃爍與風向袋擺動）
+- [x] 4.5 實作 `createCyberKobanGlobeAct`（交番紅燈球旋轉與雙向反光光暈）
+- [x] 4.6 實作 `createHorrorCryoPulseAct`（Z 系列低溫休眠艙能量環上下掃描與監測燈脈衝）
+- [x] 4.7 建立 `src/scene/enrichV23Showcase.ts` 將 10 款新模型與 5 組動態精準佈署至全 18 個霓虹街景
+- [x] 4.8 於 `enrichV23Showcase.ts` 為 Z30–Z43 全部 6 個廢棄室內空間佈署低溫休眠艙、無影燈與動態脈衝
+- [x] 4.9 將 `attachV23Showcase` 串接至 `src/scene/enrichScenes.ts` 並同步納入線框模式與圖層系統
+- [x] 4.10 撰寫 `src/scene/v23Systems.test.ts` 驗證所有 v2.3 相位數學與 NaN/Infinity 防護
+
+## 大任務 5：3D 精雕模型鑑賞室大升級（20 → 30 款模型 + 專業工具）
+- [x] 5.1 擴充 `src/scene/modelCatalog.ts` 收錄全部 30 款 v2.1 + v2.2 + v2.3 主角模型與正確版本標記
+- [x] 5.2 於 `ModelGalleryModal.tsx` 新增即時關鍵字搜尋欄（支援中文名稱、版本與場景篩選）
+- [x] 5.3 新增鍵盤左右方向鍵 (`ArrowLeft` / `ArrowRight`) 與上/下按鈕快速切換前後模型
+- [x] 5.4 新增展示台旋轉倍速切換（`0.5× / 1× / 2×`）
+- [x] 5.5 新增「擷取模型轉盤 PNG」一鍵匯出透明背景／深色展示台高畫質預覽圖
+- [x] 5.6 強化模型資訊面板顯示模型版本分佈統計與一鍵傳送至所屬實景
+- [x] 5.7 優化切換模型時的 WebGL 資源回收與尺寸自動居中演算法
+- [x] 5.8 確保零 Emoji 純向量圖示與清晰鍵盤無障礙操作
+- [x] 5.9 撰寫模型目錄 30 款唯一性與分類覆蓋率單元測試
+- [x] 5.10 實測全部 30 款模型建構器幾何體非空且包圍盒有限
+
+## 大任務 6：24 小時動態晝夜光影系統 (`timeOfDay.ts`)
+- [x] 6.1 建立 `src/scene/timeOfDay.ts` 實作 24 小時連續插值演算法（環境光、主光、霓虹輝光、霧濃、曝光）
+- [x] 6.2 定義 6 組標竿時段節點（深夜霓虹、微光藍調、黃金黎明、陰雲正午、暮色黃昏、霓虹初上）
+- [x] 6.3 實作 `formatTimeOfDay(hour)` 與時段中文標籤函式
+- [x] 6.4 於 `BreakdownHud.tsx` 氛圍抽屜頂部整合精簡 24H 時間滑桿與 6 時段快速點選
+- [x] 6.5 新增「時間流逝」自動推進開關（每秒平順推進虛擬時間，不干擾既有氛圍預設）
+- [x] 6.6 新增快捷鍵 `C` 循環切換 6 大標竿時段並顯示精簡提示
+- [x] 6.7 確保進入恐怖室內空間或重設光影時可安全關閉時間流逝不衝突
+- [x] 6.8 將時段狀態與「晝夜攝影師」新成就連動
+- [x] 6.9 撰寫 24 小時循環插值連續性與邊界輸入單元測試
+- [x] 6.10 確認滑桿互動流暢不造成額外視口遮擋
+
+## 大任務 7：電影導演關鍵影格運鏡系統 (`storyboardData.ts`)
+- [x] 7.1 建立 `src/scene/storyboardData.ts` 定義關鍵影格資料結構、平滑三次緩動插值與 `localStorage` 持久化
+- [x] 7.2 實作單場景最多 6 個關鍵影格的錄製、刪除、順序檢視與清空邏輯
+- [x] 7.3 於 `createStreetScene.ts` 新增 `setCameraPoseImmediate` 供導演播放逐幀平滑插值攝影機位置、目標點與 FOV
+- [x] 7.4 於 `BreakdownHud.tsx` 底部 Dock 新增 `導演` 折疊抽屜（快捷鍵 `D`）
+- [x] 7.5 實作影格間轉場秒數切換（`2s / 4s / 6s`）與循環播放開關
+- [x] 7.6 實作「一鍵套用預設 3 鏡劇本」（自動以當前場景 hero → focal → aerial 生成 3 鏡劇本立即試玩）
+- [x] 7.7 實作手動滑鼠介入即自動暫停導演播放，確保操作權不打架
+- [x] 7.8 切換場景時自動停止進行中的導演播放並顯示對應場景已存影格
+- [x] 7.9 連動「新銳運鏡導演」新成就徽章
+- [x] 7.10 撰寫關鍵影格插值、序列化與防呆單元測試
+
+## 大任務 8：賽博攝影任務系統與 20 枚純向量徽章 + 場景收藏
+- [x] 8.1 建立 `src/scene/photoMissions.ts` 定義 6 項進階互動任務（雨夜霓虹拍手、模型策展人、運鏡導演、晝夜旅人、極速勘景手、全城檔案員）
+- [x] 8.2 實作任務進度即時計算 (`evaluatePhotoMissions`) 與完成率百分比
+- [x] 8.3 擴充 `src/scene/explorationData.ts` 從 16 枚升級至 **20 枚純向量 SVG 徽章**（新增晝夜攝影師、新銳運鏡導演、場景收藏家、極致全能建築師）
+- [x] 8.4 於 `BreakdownHud.tsx` 圖鑑抽屜新增「任務 / 地標 / 徽章」俐落分頁切換，大幅降低單一抽屜垂直擁擠度
+- [x] 8.5 建立 `src/scene/favoritesStorage.ts` 支援 24 場景「星號收藏」持久化
+- [x] 8.6 於 `CommandPalette.tsx` 新增「已收藏」篩選分頁與每張場景卡星號收藏按鈕
+- [x] 8.7 擴充 `Walk / Fly` 模式頂部精簡狀態顯示即時「方位羅盤（N/NE/E…）＋ 高度 (m)」
+- [x] 8.8 更新 `ShortcutModal.tsx` 同步 `v2.3.0` 版本號與 `C` / `D` / `← →` 快捷鍵
+- [x] 8.9 更新 `urlHash` 分享連結支援 `scene` / `quality` / `atmo` / `filter` / `fov` 完整還原
+- [x] 8.10 撰寫攝影任務、20 徽章與收藏儲存單元測試
+
+## 大任務 9：全面靜態與 3D 執行期驗證
+- [x] 9.1 執行 `npm run lint`（`tsc --noEmit`）確認零型別錯誤
+- [x] 9.2 執行 `npm test` 確認全部既有機制 + 新增 v2.3 測試全數通過
+- [x] 9.3 執行 `npx tsx` 煙霧測試驗證全部 **30 款主角模型** 建構零錯誤並統計面數
+- [x] 9.4 執行 `npx tsx` 煙霧測試驗證全部 **24 座場景**（V2.1 + V2.2 + V2.3）建構與 10 幀動畫零例外零 NaN
+- [x] 9.5 執行全專案自動化零 Emoji 正則掃描 (`src/`, `index.html`, `public/favicon.svg`) 確認 0 命中
+- [x] 9.6 執行 `VITE_BASE=/3D-neon-street/ npm run build` 驗證子路徑部署建置
+- [x] 9.7 執行預設 `npm run build` 驗證根路徑生產建置與產物大小
+- [x] 9.8 人工逐檔檢查所有新增元件與狀態流無殘留 console.log 或記憶體洩漏
+- [x] 9.9 確認所有快捷鍵與輸入框防衝突邏輯正常
+- [x] 9.10 驗證 `v2.3.0` 所有版本字串在 UI、HTML、package.json 與文件一致
+
+## 大任務 10：文件更新、任務歸檔與 ZIP 交付封裝
+- [x] 10.1 更新 `README.md` 完整記錄 v2.3.0 新模型、30 模型鑑賞室、24H 晝夜光影、導演運鏡與攝影任務
+- [x] 10.2 同步將完整 10×10 路線圖存檔於 `docs/v2.3-roadmap.txt`
+- [x] 10.3 更新 `artifacts/planner/task.md` 確認 100 項子任務全數標記 `[x]`
+- [x] 10.4 清理任何暫存測試腳本確保專案目錄乾淨
+- [x] 10.5 打包 `3D-neon-street-v2.3.0.zip`（排除 `node_modules/`, `.git/`, `.vite/`）
+- [x] 10.6 以 Python `zipfile.testzip()` 驗證壓縮檔零損壞
+- [x] 10.7 核對壓縮檔檔案數量與大小
+- [x] 10.8 透過 `google:show_file` 呈現 `3D-neon-street-v2.3.0.zip`
+- [x] 10.9 彙整經實測驗證的精確數據（模型數、網格數、三角面數、測試通過數）
+- [x] 10.10 以精簡清晰的繁體中文回覆交付完整升級報告

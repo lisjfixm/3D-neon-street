@@ -16,6 +16,27 @@ const SHELF_H = 6.35; // ~2 stories high
 const TABLE_H = 0.78; // Waist height
 
 /**
+ * Adds a low-poly mesh (qualityTier: 'low') and a co-located high-polygon twin (qualityTier: 'high')
+ * with identical transform, material, shadow flags, and parent group.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions?: { isEmissive?: boolean; isOverlay?: boolean },
+): void {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...tagOptions, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...tagOptions, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+}
+
+/**
  * Builds a ~2-story tall wooden library bookshelf block filled with simplified colored book blocks
  * and slim cyan/magenta neon accent strips along its vertical aisle edge.
  */
@@ -144,17 +165,31 @@ function createReadingTableBay(mats: SceneMaterialLibrary, length = 5.4, seed = 
 
   // Two warm yellow reading desk lamps along centerline
   for (const dz of [-1.35, 1.35]) {
-    const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 6), mats.metalPole));
-    base.position.set(0, TABLE_H + 0.025, dz);
-    const stem = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.38, 5), mats.metalPole));
-    stem.position.set(0, TABLE_H + 0.22, dz);
+    addDualTierMesh(
+      g,
+      new THREE.CylinderGeometry(0.11, 0.13, 0.05, 6),
+      new THREE.CylinderGeometry(0.11, 0.13, 0.05, 24),
+      mats.metalPole,
+      (m) => {
+        m.position.set(0, TABLE_H + 0.025, dz);
+      },
+    );
+    addDualTierMesh(
+      g,
+      new THREE.CylinderGeometry(0.025, 0.03, 0.38, 5),
+      new THREE.CylinderGeometry(0.025, 0.03, 0.38, 24),
+      mats.metalPole,
+      (m) => {
+        m.position.set(0, TABLE_H + 0.22, dz);
+      },
+    );
     const shade = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.36), mats.awningTeal));
     shade.position.set(0, TABLE_H + 0.42, dz);
     const glow = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.28), mats.neonYellow), {
       isEmissive: true,
     });
     glow.position.set(0, TABLE_H + 0.37, dz);
-    g.add(base, stem, shade, glow);
+    g.add(shade, glow);
   }
 
   // Simplified small book stacks on the table
@@ -181,15 +216,29 @@ function createReadingTableBay(mats: SceneMaterialLibrary, length = 5.4, seed = 
   // Warm yellow hanging pendant lamps suspended from high ceiling over the table
   for (const pz of [-1.45, 1.45]) {
     const cordLen = CEILING_Y - 2.95;
-    const cord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, cordLen, 5), mats.metalPole));
-    cord.position.set(0, 2.95 + cordLen * 0.5, pz);
-    const shade = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.24, 6), mats.metalPole));
-    shade.position.set(0, 2.96, pz);
+    addDualTierMesh(
+      g,
+      new THREE.CylinderGeometry(0.018, 0.018, cordLen, 5),
+      new THREE.CylinderGeometry(0.018, 0.018, cordLen, 24),
+      mats.metalPole,
+      (m) => {
+        m.position.set(0, 2.95 + cordLen * 0.5, pz);
+      },
+    );
+    addDualTierMesh(
+      g,
+      new THREE.ConeGeometry(0.36, 0.24, 6),
+      new THREE.ConeGeometry(0.36, 0.24, 28),
+      mats.metalPole,
+      (m) => {
+        m.position.set(0, 2.96, pz);
+      },
+    );
     const bulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), mats.pavilionCoreGlow), {
       isEmissive: true,
     });
     bulb.position.set(0, 2.82, pz);
-    g.add(cord, shade, bulb);
+    g.add(bulb);
   }
 
   addContactShadow(g, mats, width + 1.2, length + 0.4, 0.014);

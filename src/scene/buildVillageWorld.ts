@@ -14,6 +14,27 @@ import {
 const SHORE_Y = 1.25;
 
 /**
+ * Adds a low-poly mesh (qualityTier: 'low') and a co-located high-polygon twin (qualityTier: 'high')
+ * with identical transform, material, shadow flags, and parent group.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions?: { isEmissive?: boolean; isOverlay?: boolean },
+): void {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...tagOptions, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...tagOptions, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+}
+
+/**
  * Low-poly rural night sky with deep blue-purple gradient, polygonal stars & thin clouds.
  */
 function buildVillageSky(mats: SceneMaterialLibrary): THREE.Group {
@@ -85,10 +106,16 @@ function buildVillageSky(mats: SceneMaterialLibrary): THREE.Group {
  */
 function createVillageTree(mats: SceneMaterialLibrary, scale = 1, seed = 1): THREE.Group {
   const group = new THREE.Group();
-  const trunk = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.25, 6), mats.woodBrown));
-  trunk.position.y = 0.62;
-  trunk.castShadow = true;
-  group.add(trunk);
+  addDualTierMesh(
+    group,
+    new THREE.CylinderGeometry(0.14, 0.22, 1.25, 6),
+    new THREE.CylinderGeometry(0.14, 0.22, 1.25, 24),
+    mats.woodBrown,
+    (m) => {
+      m.position.y = 0.62;
+      m.castShadow = true;
+    },
+  );
 
   const cMat = seed % 2 === 0 ? mats.plantLeafGreen : mats.shrubDark;
   const tier1 = tagMesh(new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), cMat));
@@ -193,14 +220,34 @@ function createVillageHouse(
  */
 function createVillageWell(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
-  const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 0.88, 8), mats.stoneEmbankment));
-  base.position.y = 0.44;
-  base.castShadow = true;
-  const rim = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.14, 8), mats.stoneEmbankmentDark));
-  rim.position.y = 0.92;
-  const waterDisc = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.06, 8), mats.puddleSurface));
-  waterDisc.position.y = 0.76;
-  group.add(base, rim, waterDisc);
+  addDualTierMesh(
+    group,
+    new THREE.CylinderGeometry(0.72, 0.78, 0.88, 8),
+    new THREE.CylinderGeometry(0.72, 0.78, 0.88, 32),
+    mats.stoneEmbankment,
+    (m) => {
+      m.position.y = 0.44;
+      m.castShadow = true;
+    },
+  );
+  addDualTierMesh(
+    group,
+    new THREE.CylinderGeometry(0.8, 0.8, 0.14, 8),
+    new THREE.CylinderGeometry(0.8, 0.8, 0.14, 32),
+    mats.stoneEmbankmentDark,
+    (m) => {
+      m.position.y = 0.92;
+    },
+  );
+  addDualTierMesh(
+    group,
+    new THREE.CylinderGeometry(0.56, 0.56, 0.06, 8),
+    new THREE.CylinderGeometry(0.56, 0.56, 0.06, 32),
+    mats.puddleSurface,
+    (m) => {
+      m.position.y = 0.76;
+    },
+  );
 
   for (const px of [-0.66, 0.66]) {
     const post = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.45, 0.12), mats.woodBrown));
@@ -329,9 +376,15 @@ export function buildVillageWorld(
 
     // Timber pilings dipping into the lake edge
     if (i % 3 === 0) {
-      const piling = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, SHORE_Y + 0.65, 6), mats.bargeDeck));
-      piling.position.set(curveX - 1.15, SHORE_Y * 0.5 - 0.15, pz);
-      groundGroup.add(piling);
+      addDualTierMesh(
+        groundGroup,
+        new THREE.CylinderGeometry(0.12, 0.14, SHORE_Y + 0.65, 6),
+        new THREE.CylinderGeometry(0.12, 0.14, SHORE_Y + 0.65, 24),
+        mats.bargeDeck,
+        (m) => {
+          m.position.set(curveX - 1.15, SHORE_Y * 0.5 - 0.15, pz);
+        },
+      );
     }
     // Low lakeside wooden rail + planters along rail
     if (i % 2 === 0 && i < 28) {
@@ -417,14 +470,21 @@ export function buildVillageWorld(
   ];
   for (const anc of lampAnchors) {
     const groundY = anc.y - 3.3;
-    const post = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.3, 6), mats.woodBrown));
-    post.position.set(anc.x, groundY + 1.65, anc.z);
-    post.castShadow = true;
+    addDualTierMesh(
+      focalGroup,
+      new THREE.CylinderGeometry(0.06, 0.08, 3.3, 6),
+      new THREE.CylinderGeometry(0.06, 0.08, 3.3, 24),
+      mats.woodBrown,
+      (m) => {
+        m.position.set(anc.x, groundY + 1.65, anc.z);
+        m.castShadow = true;
+      },
+    );
     const lamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 0.26), mats.neonYellow), {
       isEmissive: true,
     });
     lamp.position.set(anc.x, anc.y - 0.12, anc.z);
-    focalGroup.add(post, lamp);
+    focalGroup.add(lamp);
   }
   const bulbGeo = new THREE.OctahedronGeometry(0.085, 0);
   for (let i = 0; i < lampAnchors.length - 1; i++) {
@@ -433,7 +493,12 @@ export function buildVillageWorld(
     const mid = a.clone().lerp(b, 0.5);
     mid.y -= 0.48;
     const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-    focalGroup.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole)));
+    addDualTierMesh(
+      focalGroup,
+      new THREE.TubeGeometry(curve, 10, 0.018, 4, false),
+      new THREE.TubeGeometry(curve, 30, 0.018, 12, false),
+      mats.metalPole,
+    );
     for (let k = 1; k <= 5; k++) {
       const pt = curve.getPoint(k / 6);
       const bulb = tagMesh(new THREE.Mesh(bulbGeo, mats.neonYellow), { isEmissive: true });
@@ -531,9 +596,15 @@ export function buildVillageWorld(
     [-2.8, -9.2, 1.8],
     [-2.2, -14.8, 1.6],
   ]) {
-    const post = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, ph, 6), mats.woodBrown));
-    post.position.set(px, ph * 0.5 - 0.2, pz);
-    propsGroup.add(post);
+    addDualTierMesh(
+      propsGroup,
+      new THREE.CylinderGeometry(0.08, 0.1, ph, 6),
+      new THREE.CylinderGeometry(0.08, 0.1, ph, 24),
+      mats.woodBrown,
+      (m) => {
+        m.position.set(px, ph * 0.5 - 0.2, pz);
+      },
+    );
   }
 
   // Long vertical lake reflection bands (GPU vertex + fragment ripple distortion!)
@@ -561,10 +632,16 @@ export function buildVillageWorld(
     [-58, -36, 18, 14],
     [-64, -12, 22, 17],
   ]) {
-    const mt = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 5), mats.mountainDark));
-    mt.position.set(mx, mh * 0.5 - 1.2, mz);
-    mt.rotation.y = mx * 0.15;
-    surroundGroup.add(mt);
+    addDualTierMesh(
+      surroundGroup,
+      new THREE.ConeGeometry(mr, mh, 5),
+      new THREE.ConeGeometry(mr, mh, 28),
+      mats.mountainDark,
+      (m) => {
+        m.position.set(mx, mh * 0.5 - 1.2, mz);
+        m.rotation.y = mx * 0.15;
+      },
+    );
   }
   for (const [mx, my, mz, mw, mh] of [
     [-22, 3.0, -44, 42, 9.5],

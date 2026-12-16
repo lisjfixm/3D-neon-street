@@ -16,6 +16,54 @@ import {
   tagMesh,
 } from './geometryBuilders';
 
+/**
+ * Attaches a low-poly curved mesh (`qualityTier: 'low'`) and a co-located
+ * cinema-grade high-polygon twin (`qualityTier: 'high'`) with identical
+ * transform, material, shadow flags, and parent group.
+ */
+function addDualTierCurvedMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  options: {
+    position?: [number, number, number] | THREE.Vector3;
+    rotation?: [number, number, number];
+    scale?: [number, number, number];
+    castShadow?: boolean;
+    receiveShadow?: boolean;
+    isEmissive?: boolean;
+  } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), {
+    isEmissive: options.isEmissive,
+    qualityTier: 'low',
+  });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), {
+    isEmissive: options.isEmissive,
+    qualityTier: 'high',
+  });
+  for (const mesh of [lowMesh, highMesh]) {
+    if (options.position) {
+      if (options.position instanceof THREE.Vector3) {
+        mesh.position.copy(options.position);
+      } else {
+        mesh.position.set(options.position[0], options.position[1], options.position[2]);
+      }
+    }
+    if (options.rotation) {
+      mesh.rotation.set(options.rotation[0], options.rotation[1], options.rotation[2]);
+    }
+    if (options.scale) {
+      mesh.scale.set(options.scale[0], options.scale[1], options.scale[2]);
+    }
+    if (options.castShadow) mesh.castShadow = true;
+    if (options.receiveShadow) mesh.receiveShadow = true;
+    parent.add(mesh);
+  }
+  return lowMesh;
+}
+
 const RAILING_HEIGHT = 1.02;
 const BAR_COUNTER_HEIGHT = 1.04; // Chest height relative to 1.24m adult figure
 
@@ -112,7 +160,12 @@ function createStringLightSpan(
   const mid = pA.clone().lerp(pB, 0.5);
   mid.y -= sag;
   const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
-  group.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole)));
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TubeGeometry(curve, 10, 0.018, 4, false),
+    new THREE.TubeGeometry(curve, 28, 0.018, 12, false),
+    mats.metalPole,
+  );
 
   const bulbGeo = new THREE.OctahedronGeometry(0.08, 0);
   for (let i = 1; i <= bulbCount; i++) {
@@ -129,10 +182,13 @@ function createStringLightSpan(
  */
 function createHighStool(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
-  const seat = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.075, 8), mats.woodBrown));
-  seat.position.y = 0.72;
-  seat.castShadow = true;
-  group.add(seat);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.22, 0.2, 0.075, 8),
+    new THREE.CylinderGeometry(0.22, 0.2, 0.075, 28),
+    mats.woodBrown,
+    { position: [0, 0.72, 0], castShadow: true },
+  );
 
   for (const [lx, lz] of [
     [-0.14, -0.14],
@@ -144,10 +200,13 @@ function createHighStool(mats: SceneMaterialLibrary): THREE.Group {
     leg.position.set(lx, 0.36, lz);
     group.add(leg);
   }
-  const footRing = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.02, 4, 8), mats.metalPole));
-  footRing.rotation.x = Math.PI / 2;
-  footRing.position.y = 0.26;
-  group.add(footRing);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TorusGeometry(0.18, 0.02, 4, 8),
+    new THREE.TorusGeometry(0.18, 0.02, 14, 32),
+    mats.metalPole,
+    { position: [0, 0.26, 0], rotation: [Math.PI / 2, 0, 0] },
+  );
   addContactShadow(group, mats, 0.62, 0.62, 0.012);
   return group;
 }
@@ -164,15 +223,18 @@ function createDrinkCluster(mats: SceneMaterialLibrary, seed = 0): THREE.Group {
     const r = 0.12 + (i % 2) * 0.06;
     const mat = cupColors[(i + seed) % cupColors.length];
     const isTall = i === 0;
-    const cup = tagMesh(
-      new THREE.Mesh(
-        new THREE.CylinderGeometry(isTall ? 0.042 : 0.048, 0.036, isTall ? 0.16 : 0.11, 6),
-        mat,
-      ),
-      { isEmissive: i < 2 },
+    const cupTopR = isTall ? 0.042 : 0.048;
+    const cupH = isTall ? 0.16 : 0.11;
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(cupTopR, 0.036, cupH, 6),
+      new THREE.CylinderGeometry(cupTopR, 0.036, cupH, 24),
+      mat,
+      {
+        position: [Math.cos(angle) * r, isTall ? 0.08 : 0.055, Math.sin(angle) * r],
+        isEmissive: i < 2,
+      },
     );
-    cup.position.set(Math.cos(angle) * r, isTall ? 0.08 : 0.055, Math.sin(angle) * r);
-    group.add(cup);
   }
   return group;
 }
@@ -347,26 +409,40 @@ function createSemiOpenSkybar(mats: SceneMaterialLibrary): THREE.Group {
       const bH = 0.17 + ((i * 7 + row * 5) % 4) * 0.036;
       const bMat = bottleMats[(i + row * 2) % bottleMats.length];
       const zOff = i % 2 === 0 ? 0.06 : -0.05;
-      const bottle = tagMesh(
-        new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.044, bH, 6), bMat),
-        { isEmissive: bMat === mats.neonCyan || bMat === mats.neonMagenta || bMat === mats.neonYellow },
+      addDualTierCurvedMesh(
+        group,
+        new THREE.CylinderGeometry(0.032, 0.044, bH, 6),
+        new THREE.CylinderGeometry(0.032, 0.044, bH, 24),
+        bMat,
+        {
+          position: [bx, sy + 0.025 + bH * 0.5, shelfZ + zOff],
+          isEmissive: bMat === mats.neonCyan || bMat === mats.neonMagenta || bMat === mats.neonYellow,
+        },
       );
-      bottle.position.set(bx, sy + 0.025 + bH * 0.5, shelfZ + zOff);
-      group.add(bottle);
     }
   }
 
   // 5. Three Warm Yellow Hanging Pendant Lamps inside the bar canopy
   for (const lx of [-2.1, 0, 2.1]) {
-    const cord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.65, 4), mats.metalPole));
-    cord.position.set(lx, 0.14 + colH - 0.26, 0.95);
-    const shade = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.18, 6), mats.metalPole));
-    shade.position.set(lx, 0.14 + colH - 0.6, 0.95);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.015, 0.015, 0.65, 4),
+      new THREE.CylinderGeometry(0.015, 0.015, 0.65, 16),
+      mats.metalPole,
+      { position: [lx, 0.14 + colH - 0.26, 0.95] },
+    );
+    addDualTierCurvedMesh(
+      group,
+      new THREE.ConeGeometry(0.24, 0.18, 6),
+      new THREE.ConeGeometry(0.24, 0.18, 28),
+      mats.metalPole,
+      { position: [lx, 0.14 + colH - 0.6, 0.95] },
+    );
     const bulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), mats.pavilionCoreGlow), {
       isEmissive: true,
     });
     bulb.position.set(lx, 0.14 + colH - 0.72, 0.95);
-    group.add(cord, shade, bulb);
+    group.add(bulb);
   }
 
   // Warm soft glow halo inside the bar
@@ -381,10 +457,14 @@ function createSemiOpenSkybar(mats: SceneMaterialLibrary): THREE.Group {
   for (const sx of [-canopyW * 0.46 + 0.28, canopyW * 0.46 - 0.28]) {
     const spk = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.46, 0.78, 0.42, 0.05), mats.wallForeground));
     spk.position.set(sx, 0.14 + colH - 0.95, canopyD * 0.34);
-    const woofer = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.06, 8), mats.ductMetal));
-    woofer.rotation.x = Math.PI / 2;
-    woofer.position.set(sx, 0.14 + colH - 0.74, canopyD * 0.34 + 0.2);
-    group.add(spk, woofer);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.15, 0.15, 0.06, 8),
+      new THREE.CylinderGeometry(0.15, 0.15, 0.06, 28),
+      mats.ductMetal,
+      { position: [sx, 0.14 + colH - 0.74, canopyD * 0.34 + 0.2], rotation: [Math.PI / 2, 0, 0] },
+    );
+    group.add(spk);
   }
 
   // 7. Row of 4 High Stools lined up in front of the bar counter
@@ -424,13 +504,20 @@ function createLongBarTableSet(mats: SceneMaterialLibrary): THREE.Group {
   group.add(footRail);
 
   // Small warm table lamp + drink blocks
-  const lampBase = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.08, 6), mats.metalPole));
-  lampBase.position.set(0, h + 0.04, 0);
-  const lampGlow = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.22, 6), mats.pavilionCoreGlow), {
-    isEmissive: true,
-  });
-  lampGlow.position.set(0, h + 0.18, 0);
-  group.add(lampBase, lampGlow);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.09, 0.11, 0.08, 6),
+    new THREE.CylinderGeometry(0.09, 0.11, 0.08, 24),
+    mats.metalPole,
+    { position: [0, h + 0.04, 0] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.07, 0.08, 0.22, 6),
+    new THREE.CylinderGeometry(0.07, 0.08, 0.22, 24),
+    mats.pavilionCoreGlow,
+    { position: [0, h + 0.18, 0], isEmissive: true },
+  );
 
   const dL = createDrinkCluster(mats, 1);
   dL.position.set(-0.95, h, 0.08);
@@ -470,13 +557,16 @@ function createLowTableAndFoldingChairs(mats: SceneMaterialLibrary): THREE.Group
   }
 
   // Tiny warm table candle/lamp block + drinks
-  const lamp = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.18, 6), mats.pavilionCoreGlow), {
-    isEmissive: true,
-  });
-  lamp.position.set(0, 0.69, 0);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.06, 0.07, 0.18, 6),
+    new THREE.CylinderGeometry(0.06, 0.07, 0.18, 24),
+    mats.pavilionCoreGlow,
+    { position: [0, 0.69, 0], isEmissive: true },
+  );
   const drinks = createDrinkCluster(mats, 2);
   drinks.position.set(0.24, 0.61, 0.16);
-  group.add(lamp, drinks);
+  group.add(drinks);
 
   const addFoldingChair = (cx: number, cz: number, ry: number) => {
     const ch = new THREE.Group();
@@ -526,10 +616,16 @@ function createBarPlanter(mats: SceneMaterialLibrary, len: number, seed: number)
   }
   // Low grass clump wedges
   for (let g = 0; g < 5; g++) {
-    const blade = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.36, 4), mats.shrubTeal));
-    blade.position.set(-len * 0.32 + g * (len * 0.16), boxH + 0.14, 0.14);
-    blade.rotation.z = (g % 2 === 0 ? 1 : -1) * 0.24;
-    group.add(blade);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.ConeGeometry(0.08, 0.36, 4),
+      new THREE.ConeGeometry(0.08, 0.36, 16),
+      mats.shrubTeal,
+      {
+        position: [-len * 0.32 + g * (len * 0.16), boxH + 0.14, 0.14],
+        rotation: [0, 0, (g % 2 === 0 ? 1 : -1) * 0.24],
+      },
+    );
   }
   addContactShadow(group, mats, len + 0.25, 0.9, 0.014);
   return group;
@@ -555,11 +651,17 @@ function createTallTerracePlanter(mats: SceneMaterialLibrary, seed: number): THR
   group.add(core);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + seed * 0.4;
-    const frond = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.74 + (i % 2) * 0.22, 4), i % 2 === 0 ? mats.shrubTeal : mats.shrubDark));
-    frond.position.set(Math.cos(a) * 0.18, potH + 0.44, Math.sin(a) * 0.18);
-    frond.rotation.z = -Math.cos(a) * 0.34;
-    frond.rotation.x = Math.sin(a) * 0.34;
-    group.add(frond);
+    const frondH = 0.74 + (i % 2) * 0.22;
+    addDualTierCurvedMesh(
+      group,
+      new THREE.ConeGeometry(0.11, frondH, 4),
+      new THREE.ConeGeometry(0.11, frondH, 16),
+      i % 2 === 0 ? mats.shrubTeal : mats.shrubDark,
+      {
+        position: [Math.cos(a) * 0.18, potH + 0.44, Math.sin(a) * 0.18],
+        rotation: [Math.sin(a) * 0.34, 0, -Math.cos(a) * 0.34],
+      },
+    );
   }
   addContactShadow(group, mats, 1.05, 1.05, 0.014);
   return group;
@@ -574,26 +676,39 @@ function createHangingChair(
 ): { group: THREE.Group; pod: THREE.Group; seatedGuest?: THREE.Group } {
   const group = new THREE.Group();
   // Circular dark metal base + curved C-arm stand
-  const baseRing = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.045, 5, 10), mats.metalPole));
-  baseRing.rotation.x = Math.PI / 2;
-  baseRing.position.y = 0.045;
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TorusGeometry(0.56, 0.045, 5, 10),
+    new THREE.TorusGeometry(0.56, 0.045, 16, 36),
+    mats.metalPole,
+    { position: [0, 0.045, 0], rotation: [Math.PI / 2, 0, 0] },
+  );
   const spineCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.05, -0.54),
     new THREE.Vector3(0, 0.95, -0.74),
     new THREE.Vector3(0, 1.82, -0.54),
     new THREE.Vector3(0, 2.08, 0.04),
   ]);
-  const spine = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(spineCurve, 12, 0.045, 6, false), mats.metalPole));
-  spine.castShadow = true;
-  group.add(baseRing, spine);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.TubeGeometry(spineCurve, 12, 0.045, 6, false),
+    new THREE.TubeGeometry(spineCurve, 36, 0.045, 18, false),
+    mats.metalPole,
+    { castShadow: true },
+  );
 
   // Dynamic swaying hanging chair pod
   const pod = new THREE.Group();
   pod.userData.isDynamic = true;
   pod.position.set(0, 2.05, 0.04);
 
-  const chain = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 5), mats.metalPole));
-  chain.position.y = -0.23;
+  addDualTierCurvedMesh(
+    pod,
+    new THREE.CylinderGeometry(0.02, 0.02, 0.46, 5),
+    new THREE.CylinderGeometry(0.02, 0.02, 0.46, 20),
+    mats.metalPole,
+    { position: [0, -0.23, 0] },
+  );
   // Faceted egg-pod basket (back shell, seat bowl, side arms, top arch)
   const seatPan = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.86, 0.14, 0.78, 0.05), mats.woodBrown));
   seatPan.position.set(0, -1.52, 0.02);
@@ -614,7 +729,7 @@ function createHangingChair(
   const pillow = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.68, 0.44, 0.16, 0.05), mats.sofaPlum));
   pillow.position.set(0, -1.32, -0.2);
   pillow.rotation.x = -0.18;
-  pod.add(chain, seatPan, backShell, topHood, cushion, pillow);
+  pod.add(seatPan, backShell, topHood, cushion, pillow);
 
   let seatedGuest: THREE.Group | undefined;
   if (withSeatedGuest) {
@@ -643,20 +758,37 @@ function createHangingChair(
 function createHighCocktailTable(mats: SceneMaterialLibrary, seed: number): THREE.Group {
   const group = new THREE.Group();
   const h = 1.02;
-  const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.06, 8), mats.metalPole));
-  base.position.y = 0.03;
-  const stem = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, h - 0.08, 6), mats.metalPole));
-  stem.position.y = h * 0.5;
-  const top = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.44, 0.07, 8), mats.woodBrown));
-  top.position.y = h - 0.035;
-  top.castShadow = true;
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.32, 0.36, 0.06, 8),
+    new THREE.CylinderGeometry(0.32, 0.36, 0.06, 28),
+    mats.metalPole,
+    { position: [0, 0.03, 0] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.055, 0.065, h - 0.08, 6),
+    new THREE.CylinderGeometry(0.055, 0.065, h - 0.08, 24),
+    mats.metalPole,
+    { position: [0, h * 0.5, 0] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.46, 0.44, 0.07, 8),
+    new THREE.CylinderGeometry(0.46, 0.44, 0.07, 28),
+    mats.woodBrown,
+    { position: [0, h - 0.035, 0], castShadow: true },
+  );
   const drinks = createDrinkCluster(mats, seed);
   drinks.position.set(0.08, h, 0.04);
-  const candle = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.14, 6), mats.pavilionCoreGlow), {
-    isEmissive: true,
-  });
-  candle.position.set(-0.14, h + 0.07, -0.06);
-  group.add(base, stem, top, drinks, candle);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.05, 0.055, 0.14, 6),
+    new THREE.CylinderGeometry(0.05, 0.055, 0.14, 24),
+    mats.pavilionCoreGlow,
+    { position: [-0.14, h + 0.07, -0.06], isEmissive: true },
+  );
+  group.add(drinks);
   addContactShadow(group, mats, 1.0, 1.0, 0.014);
   return group;
 }
@@ -666,26 +798,48 @@ function createHighCocktailTable(mats: SceneMaterialLibrary, seed: number): THRE
  */
 function createChampagneBucketStand(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
-  const standBase = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.05, 8), mats.metalPole));
-  standBase.position.y = 0.025;
-  const standPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.68, 6), mats.metalPole));
-  standPole.position.y = 0.36;
-  const bucket = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.32, 8), mats.ductMetal));
-  bucket.position.y = 0.84;
-  bucket.castShadow = true;
-  const iceTop = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 8), mats.windowColdWhite), {
-    isEmissive: true,
-  });
-  iceTop.position.y = 0.99;
-  const bottle = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.052, 0.36, 6), mats.plantLeafGreen));
-  bottle.position.set(0.04, 1.08, 0.02);
-  bottle.rotation.z = -0.34;
-  const foil = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.09, 6), mats.neonYellow), {
-    isEmissive: true,
-  });
-  foil.position.set(0.09, 1.22, 0.02);
-  foil.rotation.z = -0.34;
-  group.add(standBase, standPole, bucket, iceTop, bottle, foil);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.2, 0.24, 0.05, 8),
+    new THREE.CylinderGeometry(0.2, 0.24, 0.05, 28),
+    mats.metalPole,
+    { position: [0, 0.025, 0] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.03, 0.035, 0.68, 6),
+    new THREE.CylinderGeometry(0.03, 0.035, 0.68, 24),
+    mats.metalPole,
+    { position: [0, 0.36, 0] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.18, 0.13, 0.32, 8),
+    new THREE.CylinderGeometry(0.18, 0.13, 0.32, 28),
+    mats.ductMetal,
+    { position: [0, 0.84, 0], castShadow: true },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.16, 0.16, 0.06, 8),
+    new THREE.CylinderGeometry(0.16, 0.16, 0.06, 28),
+    mats.windowColdWhite,
+    { position: [0, 0.99, 0], isEmissive: true },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.028, 0.052, 0.36, 6),
+    new THREE.CylinderGeometry(0.028, 0.052, 0.36, 24),
+    mats.plantLeafGreen,
+    { position: [0.04, 1.08, 0.02], rotation: [0, 0, -0.34] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.03, 0.032, 0.09, 6),
+    new THREE.CylinderGeometry(0.03, 0.032, 0.09, 24),
+    mats.neonYellow,
+    { position: [0.09, 1.22, 0.02], rotation: [0, 0, -0.34], isEmissive: true },
+  );
   addContactShadow(group, mats, 0.62, 0.62, 0.014);
   return group;
 }
@@ -717,21 +871,39 @@ function createCornerStageAndSpeakers(mats: SceneMaterialLibrary): THREE.Group {
   const topSpk = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.62, 0.88, 0.52, 0.04), mats.wallDarkC));
   topSpk.position.set(-1.02, 1.26, -0.68);
   topSpk.castShadow = true;
-  const coneA = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 8), mats.ductMetal));
-  coneA.rotation.x = Math.PI / 2;
-  coneA.position.set(-1.02, 0.84, -0.32);
-  const coneB = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 8), mats.ductMetal));
-  coneB.rotation.x = Math.PI / 2;
-  coneB.position.set(-1.02, 1.62, -0.4);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.22, 0.22, 0.06, 8),
+    new THREE.CylinderGeometry(0.22, 0.22, 0.06, 28),
+    mats.ductMetal,
+    { position: [-1.02, 0.84, -0.32], rotation: [Math.PI / 2, 0, 0] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.18, 0.18, 0.06, 8),
+    new THREE.CylinderGeometry(0.18, 0.18, 0.06, 28),
+    mats.ductMetal,
+    { position: [-1.02, 1.62, -0.4], rotation: [Math.PI / 2, 0, 0] },
+  );
   const monitor = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.68, 0.34, 0.46, 0.04), mats.wallForeground));
   monitor.position.set(0.95, 0.42, 0.68);
   monitor.rotation.y = -0.45;
   // Slim mic stand on the corner stage
-  const micBase = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.04, 6), mats.metalPole));
-  micBase.position.set(0.2, 0.44, -0.1);
-  const micPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.28, 5), mats.metalPole));
-  micPole.position.set(0.2, 1.08, -0.1);
-  group.add(sub, topSpk, coneA, coneB, monitor, micBase, micPole);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.18, 0.2, 0.04, 6),
+    new THREE.CylinderGeometry(0.18, 0.2, 0.04, 24),
+    mats.metalPole,
+    { position: [0.2, 0.44, -0.1] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.02, 0.025, 1.28, 5),
+    new THREE.CylinderGeometry(0.02, 0.025, 1.28, 20),
+    mats.metalPole,
+    { position: [0.2, 1.08, -0.1] },
+  );
+  group.add(sub, topSpk, monitor);
   return group;
 }
 
@@ -745,9 +917,13 @@ function createRailingChalkboard(mats: SceneMaterialLibrary): THREE.Group {
   const board = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.6, 0.095), mats.slateBoard));
   // Hanging cords hooking onto the top railing
   for (const cx of [-0.34, 0.34]) {
-    const cord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 4), mats.metalPole));
-    cord.position.set(cx, 0.44, 0);
-    group.add(cord);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.012, 0.012, 0.24, 4),
+      new THREE.CylinderGeometry(0.012, 0.012, 0.24, 16),
+      mats.metalPole,
+      { position: [cx, 0.44, 0] },
+    );
   }
   // Abstract geometric chalk marks & cup emblem (zero legible text)
   const lineA = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.045, 0.11), mats.ceramicCream));
@@ -771,15 +947,25 @@ function createRailingPendantLight(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
   const arm = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.62), mats.metalPole));
   arm.position.set(0, 2.38, 0.28);
-  const cord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.48, 4), mats.metalPole));
-  cord.position.set(0, 2.14, 0.56);
-  const shade = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.16, 6), mats.metalPole));
-  shade.position.set(0, 1.88, 0.56);
+  addDualTierCurvedMesh(
+    group,
+    new THREE.CylinderGeometry(0.012, 0.012, 0.48, 4),
+    new THREE.CylinderGeometry(0.012, 0.012, 0.48, 16),
+    mats.metalPole,
+    { position: [0, 2.14, 0.56] },
+  );
+  addDualTierCurvedMesh(
+    group,
+    new THREE.ConeGeometry(0.18, 0.16, 6),
+    new THREE.ConeGeometry(0.18, 0.16, 28),
+    mats.metalPole,
+    { position: [0, 1.88, 0.56] },
+  );
   const bulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mats.pavilionCoreGlow), {
     isEmissive: true,
   });
   bulb.position.set(0, 1.78, 0.56);
-  group.add(arm, cord, shade, bulb);
+  group.add(arm, bulb);
   return group;
 }
 
@@ -820,9 +1006,13 @@ function createSkybarCityTower(
   }
   if (stories >= 7) {
     const antH = 4.2 + rand() * 4.5;
-    const ant = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, antH, 5), mats.metalPole));
-    ant.position.set(w * 0.28, totalH + antH * 0.5, -d * 0.22);
-    group.add(ant);
+    addDualTierCurvedMesh(
+      group,
+      new THREE.CylinderGeometry(0.05, 0.09, antH, 5),
+      new THREE.CylinderGeometry(0.05, 0.09, antH, 24),
+      mats.metalPole,
+      { position: [w * 0.28, totalH + antH * 0.5, -d * 0.22] },
+    );
   }
 
   // Warm yellow & cold white windows staggered, with some floors completely dark
@@ -1069,9 +1259,13 @@ export function buildSkybarWorld(
     [maxX - 0.15, maxZ - 0.15],
   ];
   for (const [px, pz] of stringPoles) {
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.45, 6), mats.metalPole));
-    pole.position.set(px, 1.22, pz);
-    groundGroup.add(pole);
+    addDualTierCurvedMesh(
+      groundGroup,
+      new THREE.CylinderGeometry(0.04, 0.05, 2.45, 6),
+      new THREE.CylinderGeometry(0.04, 0.05, 2.45, 24),
+      mats.metalPole,
+      { position: [px, 1.22, pz] },
+    );
   }
   focalGroup.add(
     createStringLightSpan(
@@ -1135,8 +1329,13 @@ export function buildSkybarWorld(
 
   // Corner hanging lamp pole spreading a warm glow near the lounge corner
   const cornerPolePos = new THREE.Vector3(-7.6, 0, -4.8);
-  const cPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.25, 6), mats.metalPole));
-  cPole.position.set(cornerPolePos.x, 1.62, cornerPolePos.z);
+  addDualTierCurvedMesh(
+    focalGroup,
+    new THREE.CylinderGeometry(0.05, 0.07, 3.25, 6),
+    new THREE.CylinderGeometry(0.05, 0.07, 3.25, 24),
+    mats.metalPole,
+    { position: [cornerPolePos.x, 1.62, cornerPolePos.z] },
+  );
   const cArm = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.06), mats.metalPole));
   cArm.position.set(cornerPolePos.x + 0.52, 3.18, cornerPolePos.z + 0.25);
   cArm.rotation.y = -0.42;
@@ -1144,7 +1343,7 @@ export function buildSkybarWorld(
     isEmissive: true,
   });
   cBulb.position.set(cornerPolePos.x + 0.96, 2.86, cornerPolePos.z + 0.45);
-  focalGroup.add(cPole, cArm, cBulb);
+  focalGroup.add(cArm, cBulb);
 
   // =========================================================================
   // 3. FOREGROUND & MIDGROUND PROPS + MOVING BAR FIGURES
@@ -1228,13 +1427,15 @@ export function buildSkybarWorld(
   const barPatron = createScalePedestrian(mats, true);
   barPatron.position.set(1.4, 0.14, 0.45);
   barPatron.rotation.y = Math.PI - 0.22;
-  const patronCup = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.12, 6), mats.neonCyan), {
-    isEmissive: true,
-  });
   const pRig = barPatron.userData.pedRig as PedestrianRig | undefined;
   if (pRig) {
-    patronCup.position.set(0.01, -0.34, 0.09);
-    pRig.armR.add(patronCup);
+    addDualTierCurvedMesh(
+      pRig.armR,
+      new THREE.CylinderGeometry(0.042, 0.036, 0.12, 6),
+      new THREE.CylinderGeometry(0.042, 0.036, 0.12, 24),
+      mats.neonCyan,
+      { position: [0.01, -0.34, 0.09], isEmissive: true },
+    );
   }
   propsGroup.add(barPatron);
 

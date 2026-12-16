@@ -1,0 +1,121 @@
+# 3D Neon Street v2.5.0 超級自主升級計畫（10 大任務 × 10 小任務 = 100 子任務）
+
+## 大任務 1：版本規劃與基礎工程升級 (v2.4.0 → v2.5.0)
+- [x] 1.1 建立 10×10（100 項子任務）v2.5.0 完整開發路線圖
+- [x] 1.2 更新 `package.json` 版本號至 `2.5.0`
+- [x] 1.3 更新 `metadata.json` 版本與描述至 `v2.5.0`
+- [x] 1.4 更新 `index.html` 標題與 meta 描述至 `v2.5.0`
+- [x] 1.5 盤點 `src/scene/highPolyModels.ts` 六大既有高模掛點與材質庫
+- [x] 1.6 盤點 `src/scene/enrichScenes.ts` 24 場景強化管線結構
+- [x] 1.7 盤點 `src/scene/modelCatalog.ts` 與 `ModelGalleryModal.tsx` 篩選邏輯
+- [x] 1.8 盤點 `src/scene/photoStudio.ts` 濾鏡、構圖與截圖合成管線
+- [x] 1.9 盤點 `src/scene/explorationData.ts` 與 `photoMissions.ts` 成就與任務定義
+- [x] 1.10 盤點 `src/App.tsx` 與 `BreakdownHud.tsx` 快捷鍵與無干擾版面配置
+
+## 大任務 2：既有 6 款核心高模 3D 資產五代精雕升級 (`highPolyModels.ts`)
+- [x] 2.1 `attachHighPolyCar`：新增碳纖維後 GT 尾翼支架與雙層翼片
+- [x] 2.2 `attachHighPolyCar`：新增雙出鈦合金藍焰尾管與車頂鯊魚鰭天線
+- [x] 2.3 `attachHighPolyPedestrian`：新增領口戰術賽博圍巾環（`rig.upperBody`）
+- [x] 2.4 `attachHighPolyPedestrian`：新增左腕全息發光手環（`rig.armL`）與雙膝護具（`rig.legL`/`legR`）
+- [x] 2.5 `attachHighPolyTree`：新增樹幹賽博感測綁帶與微型閃爍遙測燈
+- [x] 2.6 `attachHighPolyTree`：新增鑄鐵樹穴護根格柵環
+- [x] 2.7 `attachHighPolyBench`：新增側邊無線感應充電板與發光狀態光環
+- [x] 2.8 `attachHighPolyBench`：新增雙側扶手雕花端蓋
+- [x] 2.9 `attachHighPolyLamppost`：新增垂直全息門牌燈片與基座檢修蓋指示燈
+- [x] 2.10 `attachHighPolyVendingMachine`：新增感應支付 NFC 面板、熱感應收據出口與側邊冷凝排水百葉
+
+## 大任務 3：新建 10 款 v2.5 精雕主角 3D 模型（模型庫 40 → 50 款）(`sculptedPropsV25.ts`)
+- [x] 3.1 建構 `createCyberBulletTrainNose`（賽博磁浮子彈列車頭）
+- [x] 3.2 建構 `createNeonDragonArchway`（霓虹雙龍牌樓）
+- [x] 3.3 建構 `createCyberNightMarketStall`（深夜賽博大排檔攤車）
+- [x] 3.4 建構 `createHoloBillboardTower`（全息巨型廣告塔）
+- [x] 3.5 建構 `createAutonomousDroneDock`（無人機自動充電停機塢）
+- [x] 3.6 建構 `createCyberSubwayEntrance`（賽博地鐵玻璃雨棚出入口）
+- [x] 3.7 建構 `createNeonKoiPondPavilion`（霓虹錦鯉玻璃水景亭）
+- [x] 3.8 建構 `createCyberPoliceHoverbike`（賽博警用懸浮重機）
+- [x] 3.9 建構 `createHorrorDecontamChamber`（Z系列隔離除污氣閘艙）
+- [x] 3.10 建構 `createHorrorServerRackWall`（Z系列廢棄磁帶機房牆）
+
+## 大任務 4：新建 5 組 v2.5 模組化微動態系統與純數學相位 (`v25ActsPhase.ts` + `v25Acts.ts`)
+- [x] 4.1 建立 `computeHoverbikePatrolState`（NaN/Infinity 安全邊界）
+- [x] 4.2 建立 `computeDroneDockCycleState`（起降高度、旋翼轉速與信標脈衝）
+- [x] 4.3 建立 `computeHoloBillboardSweepState`（資料環旋轉與掃描線位移）
+- [x] 4.4 建立 `computeNightMarketSteamState`（鍋氣上升煙羽與燈籠微擺）
+- [x] 4.5 建立 `computeHorrorServerBlinkState`（雙磁帶盤轉動與多組 LED 交錯閃爍）
+- [x] 4.6 實作 `createHoverbikePatrolAct`（警用懸浮重機低空巡弋與紅藍爆閃）
+- [x] 4.7 實作 `createDroneDockCycleAct`（無人機停機塢自動起降循環）
+- [x] 4.8 實作 `createHoloBillboardSweepAct`（巨型全息廣告塔光環掃描）
+- [x] 4.9 實作 `createNightMarketSteamAct`（大排檔熱氣騰騰動態演出）
+- [x] 4.10 實作 `createHorrorServerBlinkAct`（廢棄磁帶機房磁帶輪轉與錯誤指示燈）
+
+## 大任務 5：全 24 場景 v2.5 模型與微動態佈署 (`enrichV25Showcase.ts`)
+- [x] 5.1 建構 `attachV25Showcase` 並接軌 `src/scene/enrichScenes.ts`
+- [x] 5.2 為核心街景（`street`, `market`, `konbini`, `cinema`）佈署大排檔、牌樓、警用重機與廣告塔
+- [x] 5.3 為交通樞紐（`station`, `terminal`, `overpass`, `garage`, `gas_station`）佈署磁浮車頭、地鐵出入口與無人機塢
+- [x] 5.4 為水岸與天台（`canal`, `dock`, `boardwalk`, `riverside`, `rooftop`, `skybar`）佈署錦鯉水景亭、無人機塢與全息塔
+- [x] 5.5 為社區與庭院（`courtyard`, `village`, `library`）佈署水景亭、地鐵出口與重機巡弋
+- [x] 5.6 為 Z30–Z43 六座廢棄機構室內空間佈署隔離除污氣閘艙與廢棄磁帶機房牆
+- [x] 5.7 確保所有 v2.5 佈署物件註冊於可點擊檢視之 `userData.inspectLabel`
+- [x] 5.8 確保所有 v2.5 靜態幾何正確掛入線框圖層供線框模式檢視
+- [x] 5.9 確保 `update` 回呼於 `dt = 0` 與高速倍率下均無 NaN 或位移爆衝
+- [x] 5.10 確認全 24 場景視覺構圖保持清晰主視角不遮擋中心景框
+
+## 大任務 6：50 款模型鑑賞室升級與版本篩選 (`modelCatalog.ts` + `ModelGalleryModal.tsx`)
+- [x] 6.1 擴充 `HERO_MODEL_CATALOG` 至 50 款主角模型（新增 10 款 `version: 'v2.5'`）
+- [x] 6.2 為 10 款 v2.5 模型補齊中英文名稱、分類、尺寸比例與建模亮點描述
+- [x] 6.3 於 `ModelGalleryModal.tsx` 新增版本篩選列（`全部 / v2.1 / v2.2 / v2.3 / v2.4 / v2.5`）
+- [x] 6.4 支援版本篩選 + 分類篩選 + 關鍵字搜尋三層即時複合過濾
+- [x] 6.5 修復切換版本篩選後若目前模型不在結果內自動同步選取首筆項目
+- [x] 6.6 顯示目前篩選命中數與總數（例如 `10 / 50`）
+- [x] 6.7 追蹤使用者於鑑賞室檢視過的不同模型數量並回報探索進度
+- [x] 6.8 確保模型鑑賞室維持純向量 Lucide 圖示與零 Emoji
+- [x] 6.9 確保 `← / →` 方向鍵於三層篩選結果內循環切換不越界
+- [x] 6.10 確保鑑賞室關閉時正確釋放 WebGL 資源無記憶體洩漏
+
+## 大任務 7：攝影工坊 v2.5、電影套裝擴充與探索成就系統
+- [x] 7.1 `cinematicBundles.ts` 擴充至 6 組電影氛圍套裝（新增「東京雨夜藍調」、「廢棄冷霧實驗室」）
+- [x] 7.2 `photoStudio.ts` 構圖輔助線擴充至 7 種（新增 `diagonal` 對角線動勢構圖）
+- [x] 7.3 `photoStudio.ts` 底片濾鏡擴充至 8 種（新增 `emerald_matrix` 矩陣翠綠）
+- [x] 7.4 `CompositionOverlay.tsx` 實作銳利零變形對角線與反對角線構圖 SVG
+- [x] 7.5 `photoStudio.ts` 確保 `compositePhotoScreenshot` 完整套用 `emerald_matrix` 與比例黑邊
+- [x] 7.6 `photoMissions.ts` 擴充至 10 項賽博攝影探索任務
+- [x] 7.7 `explorationData.ts` 擴充至 28 枚零 Emoji 純向量徽章
+- [x] 7.8 `explorationData.ts` 擴充持久化欄位 `randomJumpsCount` 與 `modelsInspectedCount` 並做嚴格數值淨化
+- [x] 7.9 `BreakdownHud.tsx` 升級版本徽章至 `v2.5` 並優雅排列 6 組套裝、7 種構圖、8 種濾鏡
+- [x] 7.10 `ShortcutModal.tsx` 更新 v2.5 快捷鍵（含 `X` 鍵隨機跳轉未探索場景與 50 款模型說明）
+
+## 大任務 8：可玩性升級（隨機探索跳轉）與細微 Bug 徹底修復 (`App.tsx` 等)
+- [x] 8.1 於 `App.tsx` 新增 `handleRandomSceneJump`（優先挑選未造訪場景且不重複目前場景）
+- [x] 8.2 綁定 `X` 快捷鍵（於非輸入框、非彈窗時觸發）並累計 `randomJumpsCount`
+- [x] 8.3 於指令面板（`CommandPalette.tsx`）新增「隨機跳轉未探索場景 (X)」快速動作
+- [x] 8.4 於底部 Dock 或 HUD 保持 >88% 開放視口不新增冗餘按鈕
+- [x] 8.5 修復 `ModelGalleryModal` 在搜尋無結果時的空狀態提示與安全保護
+- [x] 8.6 修復切換版本篩選時可能殘留舊 `selectedId` 導致資訊卡不同步之細微 Bug
+- [x] 8.7 修復 `explorationData` 載入舊版 `localStorage` 時新增計數欄位為 `undefined` 的相容性
+- [x] 8.8 修復 `photoStudio` URL Hash 解析未知 `filter` 或 `guide` 時安全回退預設值
+- [x] 8.9 檢查所有新增 UI 元件文字與圖示零 Emoji、對比度清晰、無排版溢出
+- [x] 8.10 檢查 `App.tsx` 狀態回呼依賴避免多餘重繪與記憶體殘留
+
+## 大任務 9：自動化測試擴充與全維度品質驗證
+- [x] 9.1 新增 `src/scene/v25Systems.test.ts` 測試 v2.5 微動態相位、6 組套裝、50 款模型、7 構圖、8 濾鏡、10 任務、28 徽章
+- [x] 9.2 更新既有測試檔中對應的新總數斷言（維持全數向下相容）
+- [x] 9.3 執行 `npm run lint`（`tsc --noEmit`）達成 0 錯誤
+- [x] 9.4 執行 `npm test` 達成全數單元測試 100% 通過
+- [x] 9.5 執行全專案零 Emoji 正則掃描達成 0 命中
+- [x] 9.6 執行 50 款主角模型 3D 幾何建立與零 NaN 驗證並紀錄精確網格與三角面數
+- [x] 9.7 執行全 24 場景 `enrichSceneWorld` + 10 幀動畫零例外零 NaN 驗證並紀錄總展示網格與三角面數
+- [x] 9.8 執行 `VITE_BASE=/3D-neon-street/ npm run build` 驗證子路徑建置
+- [x] 9.9 執行預設 `npm run build` 驗證根路徑生產建置
+- [x] 9.10 複查 `git status` 確認無殘留暫存檔或無關檔案
+
+## 大任務 10：文件更新、路線圖封存與 ZIP 交付
+- [x] 10.1 更新 `README.md` 至 v2.5.0（採用全部實測驗證數據）
+- [x] 10.2 將全部 100 項子任務標記為完成 `[x]`
+- [x] 10.3 同步路線圖至 `docs/v2.5-roadmap.txt`
+- [x] 10.4 打包 `3D-neon-street-v2.5.0.zip`（排除 `node_modules/`、`.git/`、`.vite/`）
+- [x] 10.5 使用 `zipfile.testzip()` 校驗壓縮檔完整性零損壞
+- [x] 10.6 紀錄壓縮檔精確檔案數與 MB 容量
+- [x] 10.7 透過 `google:show_file` 交付 `3D-neon-street-v2.5.0.zip`
+- [x] 10.8 核對所有回報數據與實際工具輸出 100% 一致
+- [x] 10.9 確認回覆不包含任何內部容器路徑或系統標籤
+- [x] 10.10 提交清晰精煉的繁體中文升級完成報告

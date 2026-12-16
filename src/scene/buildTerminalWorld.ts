@@ -23,6 +23,28 @@ const PLAT_Y = 0.28;
 const RAIL_H = 1.02;
 
 /**
+ * Adds a low-poly mesh (qualityTier: 'low') and a co-located high-poly twin (qualityTier: 'high')
+ * with identical transform, material, shadow flags, and parent group.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  options: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...options, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...options, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Builds a blocky low-poly city transit bus (~10.8m long ≈ 3 bay slots, 2.55m wide, 3.05m tall)
  * with flat color body, warm lit interior passenger windows, headlights/taillights, and 4 dark wheels.
  */
@@ -90,18 +112,20 @@ function createLowPolyBus(
     g.add(hl, tl);
   }
 
-  // 4 simplified octagonal dark tires
+  // 4 simplified octagonal dark tires (dual-tier: 8-seg low / 28-seg high)
   const wheelGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.34, 8);
   wheelGeo.rotateZ(Math.PI / 2);
+  const wheelGeoHigh = new THREE.CylinderGeometry(0.46, 0.46, 0.34, 28);
+  wheelGeoHigh.rotateZ(Math.PI / 2);
   for (const [wx, wz] of [
     [-W * 0.48, 3.1],
     [W * 0.48, 3.1],
     [-W * 0.48, -3.1],
     [W * 0.48, -3.1],
   ]) {
-    const w = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark));
-    w.position.set(wx, 0.46, wz);
-    g.add(w);
+    addDualTierMesh(g, wheelGeo, wheelGeoHigh, mats.tireDark, (m) => {
+      m.position.set(wx, 0.46, wz);
+    });
   }
 
   addContactShadow(g, mats, W + 0.9, L + 0.9, 0.015);

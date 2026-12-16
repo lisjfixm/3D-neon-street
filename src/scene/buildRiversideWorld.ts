@@ -24,6 +24,29 @@ const WATER_Y = 0.0;
 const RAIL_H = 1.04; // Chest height
 
 /**
+ * Adds a low-poly (`qualityTier: 'low'`) curved mesh alongside a co-located
+ * high-polygon twin (`qualityTier: 'high'`) with identical transform, material,
+ * shadow flags, and parent group.
+ */
+function addDualTierCurvedMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  options: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, mat), { ...options, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, mat), { ...options, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Curving riverside shoreline X coordinate as a function of Z.
  * Park bank lies on X < curveX(z), river lies on X > curveX(z).
  */
@@ -188,6 +211,8 @@ export function buildRiversideWorld(
     plank.castShadow = true;
     pierGroup.add(plank);
   }
+  const pileLowGeo = new THREE.CylinderGeometry(0.12, 0.14, 1.4, 6);
+  const pileHighGeo = new THREE.CylinderGeometry(0.12, 0.14, 1.4, 24);
   for (const [px, pz] of [
     [-1.4, -3.0],
     [1.4, -3.0],
@@ -195,9 +220,9 @@ export function buildRiversideWorld(
     [1.4, 3.0],
     [1.4, 0],
   ]) {
-    const pile = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.4, 6), mats.woodBrown));
-    pile.position.set(px, -0.55, pz);
-    pierGroup.add(pile);
+    addDualTierCurvedMesh(pierGroup, pileLowGeo, pileHighGeo, mats.woodBrown, (m) => {
+      m.position.set(px, -0.55, pz);
+    });
   }
   // Neon cyan boardwalk edge strip
   const pierNeon = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 6.8), mats.neonCyan), {
@@ -216,12 +241,19 @@ export function buildRiversideWorld(
   // Small park pond inland (left midground) reflecting warm yellow park lamps
   const pondX = -8.6;
   const pondZ = -4.5;
-  const pondRim = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.1, 0.24, 9), mats.stoneEmbankmentDark));
-  pondRim.position.set(pondX, BANK_Y + 0.02, pondZ);
+  addDualTierCurvedMesh(
+    groundGroup,
+    new THREE.CylinderGeometry(3.85, 4.1, 0.24, 9),
+    new THREE.CylinderGeometry(3.85, 4.1, 0.24, 36),
+    mats.stoneEmbankmentDark,
+    (m) => {
+      m.position.set(pondX, BANK_Y + 0.02, pondZ);
+    },
+  );
   const pondWaterGeo = new THREE.CylinderGeometry(3.45, 3.45, 0.06, 12);
   const pondWater = tagMesh(new THREE.Mesh(pondWaterGeo, mats.puddleSurface), { isReflection: true });
   pondWater.position.set(pondX, BANK_Y + 0.11, pondZ);
-  groundGroup.add(pondRim, pondWater);
+  groundGroup.add(pondWater);
 
   // Pond & river vertical reflection bands
   addGroundReflectionBand(groundGroup, pondX + 0.6, BANK_Y + 0.16, pondZ - 0.2, 1.4, 3.8, mats.waterReflWarm);
@@ -316,9 +348,16 @@ export function buildRiversideWorld(
   for (let i = 0; i < 16; i++) {
     const fz = 16 - i * 5.2;
     const h = 4.2 + ((i * 7) % 5) * 1.4;
-    const sil = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(2.6 + (i % 3) * 0.7, h, 5), mats.mountainDark));
-    sil.position.set(26 + (i % 3) * 3.8, h * 0.5 + 0.8, fz);
-    surroundGroup.add(sil);
+    const r = 2.6 + (i % 3) * 0.7;
+    addDualTierCurvedMesh(
+      surroundGroup,
+      new THREE.ConeGeometry(r, h, 5),
+      new THREE.ConeGeometry(r, h, 28),
+      mats.mountainDark,
+      (m) => {
+        m.position.set(26 + (i % 3) * 3.8, h * 0.5 + 0.8, fz);
+      },
+    );
   }
 
   // Two park walkers strolling peacefully along the curved riverside walkway

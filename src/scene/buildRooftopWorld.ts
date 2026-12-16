@@ -23,6 +23,29 @@ const BRICK_WALL_HEIGHT = 0.42;
 const WATER_TOWER_DIAMETER = 3.1;
 
 /**
+ * Attaches a cinema-grade high-polygon twin (qualityTier: 'high') co-located with a low-poly mesh.
+ */
+function addHighPolyTwin(
+  parent: THREE.Object3D,
+  lowMesh: THREE.Mesh,
+  highGeo: THREE.BufferGeometry,
+  options: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, lowMesh.material), {
+    ...options,
+    qualityTier: 'high',
+  });
+  highMesh.position.copy(lowMesh.position);
+  highMesh.rotation.copy(lowMesh.rotation);
+  highMesh.scale.copy(lowMesh.scale);
+  highMesh.castShadow = lowMesh.castShadow;
+  highMesh.receiveShadow = lowMesh.receiveShadow;
+  highMesh.renderOrder = lowMesh.renderOrder;
+  parent.add(highMesh);
+  return highMesh;
+}
+
+/**
  * Sky dome with deep blue-to-purple gradient, thin cloud blocks, polygonal stars, high round moon & haze.
  */
 function buildRooftopSky(mats: SceneMaterialLibrary): THREE.Group {
@@ -126,8 +149,11 @@ function createStringLightRun(
   mid.y -= sag;
   const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
 
-  const wire = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole));
+  const wire = tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), mats.metalPole), {
+    qualityTier: 'low',
+  });
   group.add(wire);
+  addHighPolyTwin(group, wire, new THREE.TubeGeometry(curve, 32, 0.018, 12, false));
 
   const bulbGeo = new THREE.OctahedronGeometry(0.085, 0);
   for (let i = 1; i <= bulbCount; i++) {
@@ -158,15 +184,19 @@ function createHexPavilion(mats: SceneMaterialLibrary): {
   // 1. Stepped hexagonal concrete & brick plinth
   const step1 = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(plinthR + 0.24, plinthR + 0.34, 0.14, 6), mats.rooftopCementAlt),
+    { qualityTier: 'low' },
   );
   step1.position.y = 0.07;
   step1.receiveShadow = true;
   const step2 = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(plinthR, plinthR + 0.06, 0.16, 6), mats.rooftopBrick),
+    { qualityTier: 'low' },
   );
   step2.position.y = 0.22;
   step2.receiveShadow = true;
   group.add(step1, step2);
+  addHighPolyTwin(group, step1, new THREE.CylinderGeometry(plinthR + 0.24, plinthR + 0.34, 0.14, 24));
+  addHighPolyTwin(group, step2, new THREE.CylinderGeometry(plinthR, plinthR + 0.06, 0.16, 24));
 
   // 2. Six dark timber/metal posts
   const floorY = 0.3;
@@ -177,13 +207,19 @@ function createHexPavilion(mats: SceneMaterialLibrary): {
     const vz = Math.sin(a) * colR;
     vertices.push(new THREE.Vector3(vx, floorY, vz));
 
-    const shoe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.22, 6), mats.rooftopWallDark));
+    const shoe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.22, 6), mats.rooftopWallDark), {
+      qualityTier: 'low',
+    });
     shoe.position.set(vx, floorY + 0.11, vz);
-    const post = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, colH, 6), mats.woodBrown));
+    const post = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, colH, 6), mats.woodBrown), {
+      qualityTier: 'low',
+    });
     post.position.set(vx, floorY + colH * 0.5, vz);
     post.castShadow = true;
     post.receiveShadow = true;
     group.add(shoe, post);
+    addHighPolyTwin(group, shoe, new THREE.CylinderGeometry(0.16, 0.19, 0.22, 24));
+    addHighPolyTwin(group, post, new THREE.CylinderGeometry(0.11, 0.12, colH, 24));
   }
 
   // Top beams + built-in low knee-walls on rear bays (leaving front-left open toward camera!)
@@ -214,26 +250,36 @@ function createHexPavilion(mats: SceneMaterialLibrary): {
   const roofBaseY = floorY + colH;
   const warmCeiling = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(colR * 0.9, colR * 0.9, 0.08, 6), mats.windowWarm),
-    { isEmissive: true },
+    { isEmissive: true, qualityTier: 'low' },
   );
   warmCeiling.position.y = roofBaseY - 0.04;
   group.add(warmCeiling);
+  addHighPolyTwin(group, warmCeiling, new THREE.CylinderGeometry(colR * 0.9, colR * 0.9, 0.08, 24), {
+    isEmissive: true,
+  });
 
   const eavesTrim = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.16, 0.22, 6), mats.roofDark),
+    { qualityTier: 'low' },
   );
   eavesTrim.position.y = roofBaseY + 0.12;
   eavesTrim.castShadow = true;
   group.add(eavesTrim);
+  addHighPolyTwin(group, eavesTrim, new THREE.CylinderGeometry(2.85, 3.16, 0.22, 28));
 
-  const roofMain = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(3.08, 1.5, 6), mats.wallDarkB));
+  const roofMain = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(3.08, 1.5, 6), mats.wallDarkB), {
+    qualityTier: 'low',
+  });
   roofMain.position.y = roofBaseY + 0.96;
   roofMain.castShadow = true;
   roofMain.receiveShadow = true;
   group.add(roofMain);
+  addHighPolyTwin(group, roofMain, new THREE.ConeGeometry(3.08, 1.5, 28));
 
   // Small mast + fluttering low-poly breeze flag atop the pavilion roof
-  const mast = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 5), mats.metalPole));
+  const mast = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 5), mats.metalPole), {
+    qualityTier: 'low',
+  });
   mast.position.y = roofBaseY + 2.05;
   const flag = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.32, 0.05), mats.awningMagenta));
   flag.userData.isDynamic = true;
@@ -241,6 +287,7 @@ function createHexPavilion(mats: SceneMaterialLibrary): {
   flag.rotation.y = -0.22;
   flag.rotation.z = 0.08;
   group.add(mast, flag);
+  addHighPolyTwin(group, mast, new THREE.CylinderGeometry(0.035, 0.045, 0.95, 24));
 
   // 4. Warm String Lights draped along all 6 pavilion eaves
   const eaveCorners: THREE.Vector3[] = [];
@@ -255,16 +302,23 @@ function createHexPavilion(mats: SceneMaterialLibrary): {
   }
 
   // 5. Central warm pavilion hanging lantern + soft halo
-  const stem = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 6), mats.metalPole));
+  const stem = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 6), mats.metalPole), {
+    qualityTier: 'low',
+  });
   stem.position.y = roofBaseY - 0.25;
   const lanternCore = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.32, 0.56, 6), mats.pavilionCoreGlow),
-    { isEmissive: true },
+    { isEmissive: true, qualityTier: 'low' },
   );
   lanternCore.position.y = roofBaseY - 0.72;
-  const lanternCap = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 6), mats.metalPole));
+  const lanternCap = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 6), mats.metalPole), {
+    qualityTier: 'low',
+  });
   lanternCap.position.y = roofBaseY - 0.44;
   group.add(stem, lanternCap, lanternCore);
+  addHighPolyTwin(group, stem, new THREE.CylinderGeometry(0.035, 0.035, 0.45, 24));
+  addHighPolyTwin(group, lanternCore, new THREE.CylinderGeometry(0.36, 0.32, 0.56, 28), { isEmissive: true });
+  addHighPolyTwin(group, lanternCap, new THREE.CylinderGeometry(0.44, 0.44, 0.08, 28));
 
   const haloA = tagMesh(new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.4), mats.haloWarm), {
     isOverlay: true,
@@ -290,10 +344,12 @@ function createWaterTowerWithAnnex(mats: SceneMaterialLibrary): THREE.Group {
   // Concrete pad
   const pad = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.45, radius + 0.52, 0.22, 8), mats.rooftopCementAlt),
+    { qualityTier: 'low' },
   );
   pad.position.y = 0.11;
   pad.receiveShadow = true;
   group.add(pad);
+  addHighPolyTwin(group, pad, new THREE.CylinderGeometry(radius + 0.45, radius + 0.52, 0.22, 32));
 
   // Six support legs + perimeter bracing
   const legRingR = radius * 0.85;
@@ -302,10 +358,13 @@ function createWaterTowerWithAnnex(mats: SceneMaterialLibrary): THREE.Group {
     const lx = Math.cos(a) * legRingR;
     const lz = Math.sin(a) * legRingR;
 
-    const leg = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, legHeight, 6), mats.metalPole));
+    const leg = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, legHeight, 6), mats.metalPole), {
+      qualityTier: 'low',
+    });
     leg.position.set(lx, 0.2 + legHeight * 0.5, lz);
     leg.castShadow = true;
     group.add(leg);
+    addHighPolyTwin(group, leg, new THREE.CylinderGeometry(0.11, 0.14, legHeight, 24));
 
     const aNext = ((i + 1) / 6) * Math.PI * 2;
     const nx = Math.cos(aNext) * legRingR;
@@ -321,34 +380,43 @@ function createWaterTowerWithAnnex(mats: SceneMaterialLibrary): THREE.Group {
   const deckY = 0.2 + legHeight;
   const platform = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.34, radius + 0.34, 0.16, 12), mats.rooftopWallDark),
+    { qualityTier: 'low' },
   );
   platform.position.y = deckY;
   platform.castShadow = true;
   group.add(platform);
+  addHighPolyTwin(group, platform, new THREE.CylinderGeometry(radius + 0.34, radius + 0.34, 0.16, 36));
 
   const tankBottomY = deckY + 0.08;
   const tank = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, tankHeight, 12), mats.waterTowerBody),
+    { qualityTier: 'low' },
   );
   tank.position.y = tankBottomY + tankHeight * 0.5;
   tank.castShadow = true;
   tank.receiveShadow = true;
   group.add(tank);
+  addHighPolyTwin(group, tank, new THREE.CylinderGeometry(radius, radius, tankHeight, 36));
 
   for (const hFrac of [0.24, 0.56, 0.84]) {
     const hoop = tagMesh(
       new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.055, radius + 0.055, 0.11, 12), mats.metalPole),
+      { qualityTier: 'low' },
     );
     hoop.position.y = tankBottomY + tankHeight * hFrac;
     group.add(hoop);
+    addHighPolyTwin(group, hoop, new THREE.CylinderGeometry(radius + 0.055, radius + 0.055, 0.11, 36));
   }
 
   // Conical roof cap + hatch
   const tankTopY = tankBottomY + tankHeight;
-  const roofCap = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(radius + 0.18, 1.0, 12), mats.roofDark));
+  const roofCap = tagMesh(new THREE.Mesh(new THREE.ConeGeometry(radius + 0.18, 1.0, 12), mats.roofDark), {
+    qualityTier: 'low',
+  });
   roofCap.position.y = tankTopY + 0.5;
   roofCap.castShadow = true;
   group.add(roofCap);
+  addHighPolyTwin(group, roofCap, new THREE.ConeGeometry(radius + 0.18, 1.0, 36));
 
   // Metal ladder frame & climbing ladder with protective safety hoops on the front-left side
   const ladderGroup = new THREE.Group();
@@ -367,10 +435,13 @@ function createWaterTowerWithAnnex(mats: SceneMaterialLibrary): THREE.Group {
   }
   // Safety cage frame hoops along upper ladder
   for (const cy of [2.6, 3.6, 4.6]) {
-    const cage = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 4, 8, Math.PI), mats.metalPole));
+    const cage = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 4, 8, Math.PI), mats.metalPole), {
+      qualityTier: 'low',
+    });
     cage.rotation.x = Math.PI / 2;
     cage.position.set(0, cy, 0.12);
     ladderGroup.add(cage);
+    addHighPolyTwin(ladderGroup, cage, new THREE.TorusGeometry(0.36, 0.028, 14, 28, Math.PI));
   }
   group.add(ladderGroup);
 
@@ -379,20 +450,29 @@ function createWaterTowerWithAnnex(mats: SceneMaterialLibrary): THREE.Group {
   sideTank.position.set(-radius - 1.35, 0, -0.55);
   const stStand = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.34, 1.15), mats.metalPole));
   stStand.position.y = 0.17;
-  const stCyl = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 1.52, 10), mats.ductMetal));
+  const stCyl = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 1.52, 10), mats.ductMetal), {
+    qualityTier: 'low',
+  });
   stCyl.position.y = 1.08;
   stCyl.castShadow = true;
-  const stPipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.25, 6), mats.metalPole));
+  const stPipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.25, 6), mats.metalPole), {
+    qualityTier: 'low',
+  });
   stPipe.rotation.z = Math.PI / 2;
   stPipe.position.set(0.82, 1.5, 0.2);
   sideTank.add(stStand, stCyl, stPipe);
+  addHighPolyTwin(sideTank, stCyl, new THREE.CylinderGeometry(0.56, 0.56, 1.52, 32));
+  addHighPolyTwin(sideTank, stPipe, new THREE.CylinderGeometry(0.06, 0.06, 1.25, 24));
   group.add(sideTank);
 
   // Standpipe Faucet right beside the tower base
   const faucetGroup = new THREE.Group();
   faucetGroup.position.set(0.45, 0, radius + 0.65);
-  const fPipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.72, 6), mats.metalPole));
+  const fPipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.72, 6), mats.metalPole), {
+    qualityTier: 'low',
+  });
   fPipe.position.y = 0.36;
+  addHighPolyTwin(faucetGroup, fPipe, new THREE.CylinderGeometry(0.045, 0.05, 0.72, 24));
   const fSpout = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.28), mats.ductMetal));
   fSpout.position.set(0, 0.68, 0.12);
   const fHandle = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.05), mats.awningMagenta));
@@ -431,15 +511,20 @@ function createWaterTowerWithAnnex(mats: SceneMaterialLibrary): THREE.Group {
   const spotHousing = new THREE.Group();
   spotHousing.position.set(-0.65, 0.12, radius + 0.95);
   const sBase = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.32), mats.metalPole));
-  const sHead = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.28, 6), mats.metalPole));
+  const sHead = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.28, 6), mats.metalPole), {
+    qualityTier: 'low',
+  });
   sHead.position.set(0, 0.18, -0.05);
   sHead.rotation.x = -0.52;
   const sLens = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 6), mats.windowColdWhite), {
     isEmissive: true,
+    qualityTier: 'low',
   });
   sLens.position.set(0, 0.29, -0.13);
   sLens.rotation.x = -0.52;
   spotHousing.add(sBase, sHead, sLens);
+  addHighPolyTwin(spotHousing, sHead, new THREE.CylinderGeometry(0.16, 0.12, 0.28, 24));
+  addHighPolyTwin(spotHousing, sLens, new THREE.CylinderGeometry(0.14, 0.14, 0.05, 24), { isEmissive: true });
   group.add(spotHousing);
 
   // Subtle upward spotlight beam cone visual accent
@@ -453,11 +538,12 @@ function createWaterTowerWithAnnex(mats: SceneMaterialLibrary): THREE.Group {
     side: THREE.DoubleSide,
   });
   mats.allMaterials.push(coneMat);
-  const beamCone = tagMesh(new THREE.Mesh(coneGeo, coneMat), { isOverlay: true });
+  const beamCone = tagMesh(new THREE.Mesh(coneGeo, coneMat), { isOverlay: true, qualityTier: 'low' });
   beamCone.position.set(-0.25, 2.75, radius + 0.22);
   beamCone.rotation.x = Math.PI - 0.18;
   beamCone.renderOrder = 3;
   group.add(beamCone);
+  addHighPolyTwin(group, beamCone, new THREE.ConeGeometry(1.55, 5.2, 28, 1, true), { isOverlay: true });
 
   return group;
 }
@@ -502,12 +588,14 @@ function createBrickWallAndChainRailing(
     const px = b * RAILING_BAY_WIDTH;
     const post = tagMesh(
       new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, postH, 6), mats.metalPole),
+      { qualityTier: 'low' },
     );
     post.position.set(px, BRICK_WALL_HEIGHT + postH * 0.5, 0);
     post.castShadow = true;
     const finial = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), mats.metalPole));
     finial.position.set(px, RAILING_HEIGHT + 0.02, 0);
     group.add(post, finial);
+    addHighPolyTwin(group, post, new THREE.CylinderGeometry(0.042, 0.048, postH, 24));
 
     if (b < bays) {
       // Upper & lower chain links (connected dark small blocks)
@@ -527,11 +615,14 @@ function createBrickWallAndChainRailing(
     }
 
     if (withDrainpipes && b > 0 && b < bays && b % 4 === 0) {
-      const pipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.62, 6), mats.ductMetal));
+      const pipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.62, 6), mats.ductMetal), {
+        qualityTier: 'low',
+      });
       pipe.position.set(px + 0.35, 0.24, -0.22);
       const spout = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.12, 0.24), mats.metalPole));
       spout.position.set(px + 0.35, 0.08, -0.3);
       group.add(pipe, spout);
+      addHighPolyTwin(group, pipe, new THREE.CylinderGeometry(0.065, 0.065, 0.62, 24));
     }
   }
 
@@ -741,15 +832,18 @@ function createHandcart(mats: SceneMaterialLibrary): THREE.Group {
   cross.position.set(0, 1.06, -0.52);
   const wheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 8);
   wheelGeo.rotateZ(Math.PI / 2);
+  const highWheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 28);
+  highWheelGeo.rotateZ(Math.PI / 2);
   for (const [wx, wz] of [
     [-0.36, 0.38],
     [0.36, 0.38],
     [-0.36, -0.38],
     [0.36, -0.38],
   ]) {
-    const w = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark));
+    const w = tagMesh(new THREE.Mesh(wheelGeo, mats.tireDark), { qualityTier: 'low' });
     w.position.set(wx, 0.14, wz);
     group.add(w);
+    addHighPolyTwin(group, w, highWheelGeo);
   }
   // Small crate resting on handcart
   const box = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.56, 0.44, 0.56, 0.04), mats.crateMid));
@@ -764,28 +858,40 @@ function createCleaningProps(mats: SceneMaterialLibrary): THREE.Group {
   const group = new THREE.Group();
 
   // Paint bucket
-  const bucket = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 8), mats.bucketBlue));
+  const bucket = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 8), mats.bucketBlue), {
+    qualityTier: 'low',
+  });
   bucket.position.set(0, 0.17, 0);
   bucket.castShadow = true;
-  const lidRim = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.04, 8), mats.awningOchre));
+  const lidRim = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.04, 8), mats.awningOchre), {
+    qualityTier: 'low',
+  });
   lidRim.position.set(0, 0.34, 0);
   group.add(bucket, lidRim);
+  addHighPolyTwin(group, bucket, new THREE.CylinderGeometry(0.2, 0.16, 0.34, 28));
+  addHighPolyTwin(group, lidRim, new THREE.CylinderGeometry(0.21, 0.21, 0.04, 28));
 
   // Mop resting in/beside paint bucket
-  const mopStick = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.25, 5), mats.woodBrown));
+  const mopStick = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.25, 5), mats.woodBrown), {
+    qualityTier: 'low',
+  });
   mopStick.position.set(0.12, 0.65, 0.05);
   mopStick.rotation.z = -0.18;
   const mopHead = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.16), mats.rooftopCement));
   mopHead.position.set(0.02, 0.1, 0.05);
   group.add(mopStick, mopHead);
+  addHighPolyTwin(group, mopStick, new THREE.CylinderGeometry(0.022, 0.022, 1.25, 24));
 
   // Broom angled beside bucket
-  const broomStick = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.22, 5), mats.woodBrown));
+  const broomStick = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.22, 5), mats.woodBrown), {
+    qualityTier: 'low',
+  });
   broomStick.position.set(0.55, 0.6, -0.06);
   broomStick.rotation.z = 0.22;
   const bristles = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.09), mats.awningOchre));
   bristles.position.set(0.68, 0.08, -0.06);
   group.add(broomStick, bristles);
+  addHighPolyTwin(group, broomStick, new THREE.CylinderGeometry(0.02, 0.02, 1.22, 24));
 
   addContactShadow(group, mats, 1.2, 0.7, 0.012);
   return group;
@@ -838,17 +944,26 @@ function createClothesPoleWithCloths(mats: SceneMaterialLibrary): {
   const h = 1.85;
 
   for (const sx of [-span * 0.5, span * 0.5]) {
-    const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.18, 6), mats.rooftopCementAlt));
+    const base = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.18, 6), mats.rooftopCementAlt), {
+      qualityTier: 'low',
+    });
     base.position.set(sx, 0.09, 0);
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, h, 6), mats.metalPole));
+    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, h, 6), mats.metalPole), {
+      qualityTier: 'low',
+    });
     pole.position.set(sx, h * 0.5 + 0.08, 0);
     pole.castShadow = true;
     group.add(base, pole);
+    addHighPolyTwin(group, base, new THREE.CylinderGeometry(0.22, 0.26, 0.18, 24));
+    addHighPolyTwin(group, pole, new THREE.CylinderGeometry(0.035, 0.042, h, 24));
   }
-  const crossBar = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, span + 0.35, 6), mats.ductMetal));
+  const crossBar = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, span + 0.35, 6), mats.ductMetal), {
+    qualityTier: 'low',
+  });
   crossBar.rotation.z = Math.PI / 2;
   crossBar.position.set(0, h, 0);
   group.add(crossBar);
+  addHighPolyTwin(group, crossBar, new THREE.CylinderGeometry(0.028, 0.028, span + 0.35, 24));
 
   // Blocky towels & hanging cloths pivoted at the top crossbar so they sway in the breeze
   const cloths: THREE.Group[] = [];
@@ -928,11 +1043,17 @@ function createCatAndBowl(mats: SceneMaterialLibrary): {
   const group = new THREE.Group();
 
   // Small cream food bowl
-  const bowl = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.095, 0.07, 7), mats.ceramicCream));
+  const bowl = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.095, 0.07, 7), mats.ceramicCream), {
+    qualityTier: 'low',
+  });
   bowl.position.set(0.36, 0.035, 0.08);
-  const food = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 7), mats.woodBrown));
+  const food = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 7), mats.woodBrown), {
+    qualityTier: 'low',
+  });
   food.position.set(0.36, 0.068, 0.08);
   group.add(bowl, food);
+  addHighPolyTwin(group, bowl, new THREE.CylinderGeometry(0.12, 0.095, 0.07, 28));
+  addHighPolyTwin(group, food, new THREE.CylinderGeometry(0.09, 0.09, 0.02, 28));
 
   // Blocky low-poly sitting cat silhouette (~0.36m tall)
   const body = tagMesh(new THREE.Mesh(createChamferedBoxGeometry(0.2, 0.26, 0.24, 0.04), mats.pedestrianDark));
@@ -1009,9 +1130,12 @@ function createDistantCityTower(
   // Optional slim antenna
   if (options.hasAntenna) {
     const antH = 4.5 + rand() * 5.0;
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, antH, 5), mats.metalPole));
+    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, antH, 5), mats.metalPole), {
+      qualityTier: 'low',
+    });
     pole.position.set(w * 0.28, totalH + antH * 0.5, -d * 0.2);
     group.add(pole);
+    addHighPolyTwin(group, pole, new THREE.CylinderGeometry(0.05, 0.1, antH, 24));
   }
 
   // Warm yellow & cold white small window squares — increased staggered density with realistic dark rows!
@@ -1202,10 +1326,12 @@ export function buildRooftopWorld(
   for (let r = 0; r < 3; r++) {
     const ring = tagMesh(
       new THREE.Mesh(new THREE.TorusGeometry(0.42 - r * 0.03, 0.045, 5, 10), mats.metalPole),
+      { qualityTier: 'low' },
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = r * 0.085;
     coilGroup.add(ring);
+    addHighPolyTwin(coilGroup, ring, new THREE.TorusGeometry(0.42 - r * 0.03, 0.045, 16, 36));
   }
   groundGroup.add(coilGroup);
 
@@ -1231,15 +1357,19 @@ export function buildRooftopWorld(
   // Exposed horizontal metal drainpipe running continuously along the base of the left & far brick walls
   const basePipeLeft = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, deckD - 0.9, 6), mats.ductMetal),
+    { qualityTier: 'low' },
   );
   basePipeLeft.rotation.x = Math.PI / 2;
   basePipeLeft.position.set(minX + 0.26, 0.12, centerZ);
   const basePipeFar = tagMesh(
     new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, deckW - 0.9, 6), mats.ductMetal),
+    { qualityTier: 'low' },
   );
   basePipeFar.rotation.z = Math.PI / 2;
   basePipeFar.position.set(centerX, 0.12, minZ + 0.26);
   groundGroup.add(basePipeLeft, basePipeFar);
+  addHighPolyTwin(groundGroup, basePipeLeft, new THREE.CylinderGeometry(0.055, 0.055, deckD - 0.9, 24));
+  addHighPolyTwin(groundGroup, basePipeFar, new THREE.CylinderGeometry(0.055, 0.055, deckW - 0.9, 24));
   for (let bx = minX + 1.5; bx < maxX - 1.0; bx += 3.2) {
     const clamp = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.16), mats.metalPole));
     clamp.position.set(bx, 0.12, minZ + 0.26);
@@ -1277,13 +1407,16 @@ export function buildRooftopWorld(
     [minX + 0.3, minZ + 0.3],
     [maxX - 0.3, minZ + 0.3],
   ]) {
-    const ant = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.05, 3.6, 5), mats.metalPole));
+    const ant = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.05, 3.6, 5), mats.metalPole), {
+      qualityTier: 'low',
+    });
     ant.position.set(ax, 1.8 + BRICK_WALL_HEIGHT, az);
     const bar1 = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.04, 0.04), mats.metalPole));
     bar1.position.set(ax, 3.1 + BRICK_WALL_HEIGHT, az);
     const bar2 = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.04), mats.metalPole));
     bar2.position.set(ax, 3.5 + BRICK_WALL_HEIGHT, az);
     groundGroup.add(ant, bar1, bar2);
+    addHighPolyTwin(groundGroup, ant, new THREE.CylinderGeometry(0.032, 0.05, 3.6, 24));
   }
 
   // =========================================================================
@@ -1323,17 +1456,23 @@ export function buildRooftopWorld(
 
   // Corner Hanging Light pole near the terrace edge spreading a warm halo
   const hangPolePos = new THREE.Vector3(7.9, 0, 5.6);
-  const hangPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.2, 6), mats.metalPole));
+  const hangPole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.2, 6), mats.metalPole), {
+    qualityTier: 'low',
+  });
   hangPole.position.set(hangPolePos.x, 1.6, hangPolePos.z);
   const hangArm = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.055, 0.055), mats.metalPole));
   hangArm.position.set(hangPolePos.x - 0.5, 3.15, hangPolePos.z);
-  const hangCord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 4), mats.metalPole));
+  const hangCord = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 4), mats.metalPole), {
+    qualityTier: 'low',
+  });
   hangCord.position.set(hangPolePos.x - 1.0, 2.96, hangPolePos.z);
   const hangBulb = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), mats.pavilionCoreGlow), {
     isEmissive: true,
   });
   hangBulb.position.set(hangPolePos.x - 1.0, 2.74, hangPolePos.z);
   focalGroup.add(hangPole, hangArm, hangCord, hangBulb);
+  addHighPolyTwin(focalGroup, hangPole, new THREE.CylinderGeometry(0.05, 0.07, 3.2, 24));
+  addHighPolyTwin(focalGroup, hangCord, new THREE.CylinderGeometry(0.015, 0.015, 0.35, 16));
 
   // =========================================================================
   // 3. MIDGROUND & FOREGROUND PROPS + SCALE REFERENCES
@@ -1378,10 +1517,13 @@ export function buildRooftopWorld(
     [-7.3, -3.5, mats.bucketBlue] as const,
     [-6.85, -3.3, mats.awningOchre] as const,
   ]) {
-    const b = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.34, 8), mat));
+    const b = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.34, 8), mat), {
+      qualityTier: 'low',
+    });
     b.position.set(px, 0.17, pz);
     b.castShadow = true;
     propsGroup.add(b);
+    addHighPolyTwin(propsGroup, b, new THREE.CylinderGeometry(0.19, 0.15, 0.34, 28));
   }
 
   // Corner Billboard Frame (far-left corner angled toward the terrace)
@@ -1449,14 +1591,18 @@ export function buildRooftopWorld(
   const person = createScalePedestrian(mats, true);
   person.position.set(4.1, 0, minZ + 0.78);
   person.rotation.y = Math.PI; // Back-view facing the distant city light sea
-  const cup = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.11, 6), mats.windowColdWhite));
+  const cup = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.11, 6), mats.windowColdWhite), {
+    qualityTier: 'low',
+  });
   const personRig = person.userData.pedRig as PedestrianRig | undefined;
   if (personRig) {
     cup.position.set(0.01, -0.34, 0.09);
     personRig.armR.add(cup);
+    addHighPolyTwin(personRig.armR, cup, new THREE.CylinderGeometry(0.045, 0.038, 0.11, 24));
   } else {
     cup.position.set(0.24, 0.88, 0.14);
     person.add(cup);
+    addHighPolyTwin(person, cup, new THREE.CylinderGeometry(0.045, 0.038, 0.11, 24));
   }
   propsGroup.add(person);
 

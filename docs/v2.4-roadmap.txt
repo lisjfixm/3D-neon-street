@@ -1,0 +1,121 @@
+# 3D Neon Street v2.4.0 超級自主升級總計畫（10 大任務 × 10 小任務 = 100 項）
+
+## 大任務 1：深度除錯稽核與 v2.4.0 基礎架構升級
+- [x] 1.1 盤點全專案目錄與 v2.3.0 既有模組、元件與單元測試結構
+- [x] 1.2 升級 `package.json`、`metadata.json` 與 `index.html` 版本號至 `v2.4.0`
+- [x] 1.3 修復 `Walk`/`Fly` 模式與電影運鏡導演／自動巡覽同時啟用時的鏡頭控制權衝突
+- [x] 1.4 修復開啟「時間流逝」時手動拖曳光影滑桿被 200ms 計時器覆寫的細微 Bug
+- [x] 1.5 修復開啟指令面板、模型鑑賞室或快捷鍵彈窗時，背景全域快捷鍵誤觸發場景切換的問題
+- [x] 1.6 擴充 `DeepLinkState` 支援 `tod`（24H 晝夜時刻）於 URL Hash 儲存與還原
+- [x] 1.7 強化 `compositePhotoScreenshot` 支援 `1:1` 畫幅遮罩與 `2.39:1` 電影寬幕黑邊所見即所得合成
+- [x] 1.8 於 `TelemetryPill` 補齊即時羅盤方位角（`HDG`）顯示
+- [x] 1.9 於 `InspectorCard` 新增一鍵「複製模型規格」並寫入剪貼簿
+- [x] 1.10 確保全專案嚴格遵守零 Emoji 純向量（Lucide + SVG）與 >88% 視口通透規範
+
+## 大任務 2：既有 6 大核心高模四度精雕升級（`src/scene/highPolyModels.ts`）
+- [x] 2.1 `attachHighPolyCar`：新增車側空氣力學側裙與車底霓虹氣氛燈條
+- [x] 2.2 `attachHighPolyCar`：新增前保桿內凹中冷氣格柵與後擴散器雙倒車 LED 燈
+- [x] 2.3 `attachHighPolyPedestrian`：新增賽博雙肩機能背包與發光狀態條
+- [x] 2.4 `attachHighPolyPedestrian`：新增立體運動鞋底與護踝細節
+- [x] 2.5 `attachHighPolyTree`：新增樹穴石材圍邊框與嵌入式上照燈環
+- [x] 2.6 `attachHighPolyBench`：新增椅背鋼構加強托架與四腳膨脹螺栓底座
+- [x] 2.7 `attachHighPolyLamppost`：新增燈頂微型太陽能板與智慧城市半球攝影機節點
+- [x] 2.8 `attachHighPolyVendingMachine`：新增壓克力商品層板隔片與背光投幣口飾框
+- [x] 2.9 確保所有新增高模網格皆正確套用 `tagHigh` 與 `qualityTier: 'high'` 標記
+- [x] 2.10 驗證所有強化高模與既有動畫骨架無穿模、無 NaN 且線框層相容
+
+## 大任務 3：新建 10 款 v2.4 精雕主角 3D 模型（`src/scene/sculptedPropsV24.ts`）
+- [x] 3.1 `createCyberTramCar`：港風賽博雙層霓虹叮叮電車（集電弓、LED 路線牌、雙層燈窗、轉向架）
+- [x] 3.2 `createBambooNeonScaffolding`：多層賽博霓虹竹棚鷹架（橫直棚桿、防護網架、投光燈排、懸掛警示牌）
+- [x] 3.3 `createArcadeCabinetRow`：深夜雙聯復古未來 CRT 街機台（發光螢幕、燈箱頂牌、搖桿台與高腳凳）
+- [x] 3.4 `createFloatingHologramKoiGate`：全息錦鯉浮空霓虹拱門（門架、水波光環、半透明發光全息錦鯉）
+- [x] 3.5 `createRooftopWaterTowerNeon`：天台霓虹木構水塔（鋼構四腳支架、圓柱筒身、錐頂、霓虹光環與爬梯）
+- [x] 3.6 `createAutonomousDeliveryBot`：六輪無人配送機器人（六輪懸吊、LiDAR 雷射塔、發光貨艙蓋與雙眼燈條）
+- [x] 3.7 `createNeonMahjongParlorSign`：多層懸挑港式霓虹雀館招牌（鋼構桁架支臂、霓虹雙框與發光牌面徽章）
+- [x] 3.8 `createCyberChargingTotem`：未來快充能源立柱（遮雨頂棚、雙能量條燈柱、捲曲充電纜臂）
+- [x] 3.9 `createHorrorMorgueDrawerWall`：Z 系列不鏽鋼冷庫停屍櫃牆（6 格櫃門、半拉滑軌托盤、銘牌與冷氣百葉）
+- [x] 3.10 `createHorrorObservationConsole`：Z 系列雙屏監控審訊台（斜面鋼桌、雙發光 CRT、盤式錄音機與警示燈）
+
+## 大任務 4：新建 5 組 v2.4 模組化微動態系統（`src/scene/acts/v24Acts*.ts`）
+- [x] 4.1 建立 `src/scene/acts/v24ActsPhase.ts` 純函式數學模組並防範 NaN/Infinity
+- [x] 4.2 實作 `computeTramGlideOffset` 雙層電車軌道平順往返曲線
+- [x] 4.3 實作 `computeHoloKoiSwimState` 全息錦鯉 8 字形／橢圓游動與擺尾數學
+- [x] 4.4 實作 `computeDeliveryBotPatrolState` 配送機器人巡航位移、車輪轉角與 LiDAR 旋轉
+- [x] 4.5 實作 `computeChargingBarPulse` 與 `computeConsoleReelAngle` 能量條與盤帶動畫公式
+- [x] 4.6 建立 `src/scene/acts/v24Acts.ts` 封裝 `createCyberTramGlideAct`
+- [x] 4.7 封裝 `createHoloKoiOrbitAct` 全息錦鯉浮空拱門動態
+- [x] 4.8 封裝 `createDeliveryBotPatrolAct` 六輪無人配送車巡航動態
+- [x] 4.9 封裝 `createChargingTotemPulseAct` 快充立柱能量條呼吸動態
+- [x] 4.10 封裝 `createHorrorConsoleStrobeAct` 監控台盤帶旋轉與警示燈閃爍動態
+
+## 大任務 5：全 24 場景 v2.4 精雕模型與微動態佈署（`src/scene/enrichV24Showcase.ts`）
+- [x] 5.1 建立 `attachV24Showcase` 統一佈署 18 處霓虹街景與 6 處恐怖室內空間
+- [x] 5.2 為 `street`、`cinema`、`konbini`、`market` 佈署雙層電車、雀館招牌與街機台
+- [x] 5.3 為 `rooftop`、`skybar`、`library`、`courtyard` 佈署霓虹水塔、全息錦鯉拱門與竹棚鷹架
+- [x] 5.4 為 `canal`、`boardwalk`、`dock`、`riverside` 佈署無人配送車、全息錦鯉與快充立柱
+- [x] 5.5 為 `overpass`、`station`、`garage`、`gasstation`、`terminal`、`village` 佈署快充立柱、雙層電車與竹棚鷹架
+- [x] 5.6 為 `z30`、`z32`、`z35`、`z38`、`z40`、`z43` 佈署冷庫停屍櫃牆與動態雙屏監控審訊台
+- [x] 5.7 將靜態 v2.4 模型批次寫入 `wireframeGroup` 確保線框模式完整顯示
+- [x] 5.8 串接所有 v2.4 `ActHandle` 至 `world.update` 並保留既有更新鏈
+- [x] 5.9 於 `src/scene/enrichScenes.ts` 掛載 `attachV24Showcase`
+- [x] 5.10 驗證全部 24 場景模型座標不重疊、不遮擋預設主構圖鏡頭
+
+## 大任務 6：40 款模型目錄、攝影工坊進階與電影風格套組
+- [x] 6.1 擴充 `src/scene/modelCatalog.ts` 至 **40 款主角模型**並補齊中英文標籤與分類
+- [x] 6.2 更新 `ModelGalleryModal.tsx` 標題與統計支援 40 款模型鑑賞
+- [x] 6.3 擴充 `photoStudio.ts` 新增 2 種底片濾鏡：`hongkong_amber`（港夜琥珀）與 `synth_vapor`（蒸氣紫霓）（總計 7 種）
+- [x] 6.4 擴充 `photoStudio.ts` 新增 2 種構圖輔助線：`crosshair`（水平準星）與 `square11`（1:1 畫幅）（總計 6 種）
+- [x] 6.5 更新 `CompositionOverlay.tsx` 繪製精密 SVG 水平準星與 1:1 雙側遮罩
+- [x] 6.6 更新 `compositePhotoScreenshot` 支援 `square11` 雙側遮罩與新濾鏡合成
+- [x] 6.7 建立 `src/scene/cinematicBundles.ts` 定義 4 組一鍵「電影風格套組」（時刻＋氛圍＋濾鏡＋構圖＋焦距）
+- [x] 6.8 擴充 `parseUrlHashState` / `buildUrlHashState` 支援 `tod` 晝夜時刻參數
+- [x] 6.9 確保 `photoStudio.ts` 所有新參數具備安全邊界檢查與無效輸入容錯
+- [x] 6.10 驗證所有 40 款模型於獨立轉盤渲染器中比例居中、無裁切
+
+## 大任務 7：探索進度擴充（24 枚純向量徽章＋8 項攝影任務）與測試覆蓋
+- [x] 7.1 擴充 `explorationData.ts` 支援 `moodBundleUsed` 與 `specCopiedCount` 進度欄位
+- [x] 7.2 新增 4 枚 v2.4 純向量徽章（風格調色師、叮叮追光者、拓撲分析師、夜城紀實家），總計 **24 枚**
+- [x] 7.3 擴充 `photoMissions.ts` 新增 2 項攝影探索任務（電影風格套組體驗、3D 規格分析複製），總計 **8 項**
+- [x] 7.4 更新 `v21Systems.test.ts` 與 `v22Systems.test.ts` 對應 24 徽章、40 模型、6 構圖線、7 濾鏡
+- [x] 7.5 建立 `src/scene/v24Systems.test.ts` 測試 `v24ActsPhase` 全部純函式與極端值
+- [x] 7.6 於 `v24Systems.test.ts` 測試 4 組電影風格套組與 `tod` URL Hash 往返
+- [x] 7.7 於 `v24Systems.test.ts` 測試 40 模型搜尋與分類過濾準確性
+- [x] 7.8 於 `v24Systems.test.ts` 測試 8 項攝影任務與 24 枚徽章解鎖邏輯
+- [x] 7.9 確認既有 83 項單元測試零退化
+- [x] 7.10 確認全部新增單元測試於 `npm test` 穩定全綠
+
+## 大任務 8：零 Emoji 純向量 UI/UX 精細打磨（`BreakdownHud` & `App`）
+- [x] 8.1 `BreakdownHud.tsx` 頂部版本標籤升級為 `v2.4`
+- [x] 8.2 於攝影工坊抽屜加入緊湊「電影風格套組」一鍵切換列（4 組套組不佔畫面高度）
+- [x] 8.3 攝影工坊抽屜支援 6 種構圖輔助線與 7 種即時底片濾鏡清晰格狀排版
+- [x] 8.4 `TelemetryPill.tsx` 顯示即時羅盤方位角 `HDG` 與精簡排版
+- [x] 8.5 `InspectorCard.tsx` 加入一鍵「複製規格」按鈕並回饋 Toast
+- [x] 8.6 `App.tsx` 整合 `handleApplyCinematicBundle` 一次套用時刻、氛圍、濾鏡、構圖與焦距
+- [x] 8.7 `App.tsx` 實作彈窗開啟時的全域快捷鍵隔離（Bug 1.5）
+- [x] 8.8 `App.tsx` 實作導覽模式與導演／巡覽互斥（Bug 1.3）及手動滑桿暫停時間流逝（Bug 1.4）
+- [x] 8.9 `App.tsx` 整合 `tod` URL Hash 初始化還原與分享連結輸出
+- [x] 8.10 更新 `ShortcutModal.tsx` 至 `v2.4.0` 並補齊最新功能說明
+
+## 大任務 9：全面靜態分析、單元測試、零 Emoji 掃描與 3D 運行驗證
+- [x] 9.1 執行 `npm run lint` 確保全專案 0 TypeScript 錯誤
+- [x] 9.2 執行 `npm test` 確保所有單元測試 100% 通過
+- [x] 9.3 執行全專案零 Emoji 正則掃描（`src/`、`index.html`、`public/favicon.svg`），確保 0 命中
+- [x] 9.4 執行 `npx tsx` 3D 煙霧測試驗證全部 **40 款精雕主角模型** 網格數與三角面數
+- [x] 9.5 執行 `npx tsx` 3D 煙霧測試驗證全部 **24 場景** 強化佈署與 10 幀動畫零例外、零 NaN
+- [x] 9.6 確認 `highPolyModels.ts` 新增細節可正常建構且無材質鍵缺漏
+- [x] 9.7 執行 `VITE_BASE=/3D-neon-street/ npm run build` 驗證 GitHub Pages 路徑建置
+- [x] 9.8 執行預設 `npm run build` 驗證根路徑生產建置
+- [x] 9.9 檢查建置產物 `dist/` 無斷鏈或異常警告
+- [x] 9.10 複核所有新增元件與互動流程無未使用的匯入或死碼
+
+## 大任務 10：文件更新、清單勾選與 v2.4.0 ZIP 完整交付
+- [x] 10.1 更新 `README.md` 至 `v2.4.0`（含 40 模型、5 組新動態、電影風格套組與實測數據）
+- [x] 10.2 勾選所有 100 項子任務為 `[x]` 並同步至 `docs/v2.4-roadmap.txt`
+- [x] 10.3 清理暫存檔案並確認工作目錄整潔
+- [x] 10.4 打包 `3D-neon-street-v2.4.0.zip`（排除 `node_modules/`、`.git/`、`.vite/`）
+- [x] 10.5 以 `zipfile.testzip()` 驗證壓縮檔完整性零損毀
+- [x] 10.6 統計壓縮檔檔案數與精確容量
+- [x] 10.7 透過 `google:show_file` 交付 `3D-neon-street-v2.4.0.zip` 檔案晶片
+- [x] 10.8 核對最終回覆所有數字皆直接來自實測輸出
+- [x] 10.9 確保回覆中不洩漏任何內部容器路徑
+- [x] 10.10 撰寫簡潔清晰的繁體中文 v2.4.0 升級總結報告

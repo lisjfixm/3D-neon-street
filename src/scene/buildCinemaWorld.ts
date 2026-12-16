@@ -16,6 +16,28 @@ const UPPER_PLAZA_Y = 0.36; // 2 low steps (0.18m each, below knee)
 const LOBBY_Y = 0.9; // 3 entrance steps above upper plaza (0.18m each)
 
 /**
+ * Adds a dual-tier curved mesh pair: preserves the original low-poly mesh for V1 (`qualityTier: 'low'`)
+ * and attaches a co-located high-polygon twin for V2 (`qualityTier: 'high'`) with identical transform & flags.
+ */
+function addDualTierMesh(
+  parent: THREE.Object3D,
+  lowGeo: THREE.BufferGeometry,
+  highGeo: THREE.BufferGeometry,
+  material: THREE.Material,
+  configure?: (mesh: THREE.Mesh) => void,
+  tagOptions: { isEmissive?: boolean; isOverlay?: boolean } = {},
+): THREE.Mesh {
+  const lowMesh = tagMesh(new THREE.Mesh(lowGeo, material), { ...tagOptions, qualityTier: 'low' });
+  const highMesh = tagMesh(new THREE.Mesh(highGeo, material), { ...tagOptions, qualityTier: 'high' });
+  if (configure) {
+    configure(lowMesh);
+    configure(highMesh);
+  }
+  parent.add(lowMesh, highMesh);
+  return lowMesh;
+}
+
+/**
  * Nostalgic deep blue-to-purple night sky with subtle stars & thin flat cloud blocks.
  */
 function buildCinemaSky(mats: SceneMaterialLibrary): THREE.Group {
@@ -243,10 +265,16 @@ function createVintageCinemaFacade(mats: SceneMaterialLibrary): {
 
   // Slim dark metal support columns beneath the outer marquee corners
   for (const cx of [-4.95, 4.95]) {
-    const col = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, marqueeY - LOBBY_Y + 0.15, 6), mats.metalPole));
-    col.position.set(cx, LOBBY_Y + (marqueeY - LOBBY_Y) * 0.5, marqueeD - 0.25);
-    col.castShadow = true;
-    group.add(col);
+    addDualTierMesh(
+      group,
+      new THREE.CylinderGeometry(0.09, 0.11, marqueeY - LOBBY_Y + 0.15, 6),
+      new THREE.CylinderGeometry(0.09, 0.11, marqueeY - LOBBY_Y + 0.15, 24),
+      mats.metalPole,
+      (m) => {
+        m.position.set(cx, LOBBY_Y + (marqueeY - LOBBY_Y) * 0.5, marqueeD - 0.25);
+        m.castShadow = true;
+      },
+    );
   }
 
   // 3. WARM YELLOW GLOWING ENTRANCE LOBBY, DOORS ABOVE HEAD (2.65m) & TICKET WINDOW
@@ -326,9 +354,15 @@ function createVintageCinemaFacade(mats: SceneMaterialLibrary): {
   for (const side of [-1, 1]) {
     const qx = side * 1.45;
     for (const qz of [2.45, 3.6, 4.75]) {
-      const post = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.88, 6), mats.metalPole));
-      post.position.set(qx, UPPER_PLAZA_Y + 0.44 + (qz < 3.5 ? 0.36 : 0.0), qz);
-      group.add(post);
+      addDualTierMesh(
+        group,
+        new THREE.CylinderGeometry(0.032, 0.04, 0.88, 6),
+        new THREE.CylinderGeometry(0.032, 0.04, 0.88, 24),
+        mats.metalPole,
+        (m) => {
+          m.position.set(qx, UPPER_PLAZA_Y + 0.44 + (qz < 3.5 ? 0.36 : 0.0), qz);
+        },
+      );
     }
     const bar = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 2.35), mats.metalPole));
     bar.position.set(qx, UPPER_PLAZA_Y + 0.86, 3.6);
@@ -513,10 +547,16 @@ export function buildCinemaWorld(
   for (const side of [-1, 1]) {
     const poleX = side * 11.4;
     const poleZ = 3.2;
-    const pole = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.4, 6), mats.metalPole));
-    pole.position.set(poleX, UPPER_PLAZA_Y + 2.7, poleZ);
-    pole.castShadow = true;
-    focalGroup.add(pole);
+    addDualTierMesh(
+      focalGroup,
+      new THREE.CylinderGeometry(0.07, 0.1, 5.4, 6),
+      new THREE.CylinderGeometry(0.07, 0.1, 5.4, 24),
+      mats.metalPole,
+      (m) => {
+        m.position.set(poleX, UPPER_PLAZA_Y + 2.7, poleZ);
+        m.castShadow = true;
+      },
+    );
 
     const topCap = tagMesh(new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mats.neonYellow), {
       isEmissive: true,
@@ -529,7 +569,12 @@ export function buildCinemaWorld(
       new THREE.Vector3(side * 8.4, LOBBY_Y + 3.85, 0.8),
       new THREE.Vector3(poleX, UPPER_PLAZA_Y + 5.2, poleZ),
     );
-    focalGroup.add(tagMesh(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.016, 4, false), mats.metalPole)));
+    addDualTierMesh(
+      focalGroup,
+      new THREE.TubeGeometry(curve, 10, 0.016, 4, false),
+      new THREE.TubeGeometry(curve, 30, 0.016, 12, false),
+      mats.metalPole,
+    );
     for (let i = 1; i <= 7; i++) {
       const pt = curve.getPoint(i / 8);
       const b = tagMesh(new THREE.Mesh(stringBulbGeo, mats.neonYellow), { isEmissive: true });
