@@ -13,7 +13,7 @@
 
 控制器內的 `WORLD_LOADERS`（`createStreetScene.ts`）以 `SceneId` 對應一個回傳 `Promise<WorldBuilderFn>` 的動態 `import()`。
 
-- 35 個場景：29 個主題世界 + 6 個生存恐怖室內場景（`z30`／`z32`／`z35`／`z38`／`z40`／`z43`，集中在 `buildHorrorWorlds.ts`）。
+- 35 個場景：29 個主題世界 + 6 個生存恐怖室內場景（`z30`／`z32`／`z35`／`z38`／`z40`／`z43`），每個場景對應獨立 builder 檔；v26 共用基底在 `v26WorldShared.ts`，恐怖場景共用 helper 在 `horrorShared.ts`。
 - 各 builder 拆分為獨立 chunk，初始主套件只載入作用中場景。
 - 已解析的 builder 模組會額外快取（`builderCache`），避免重複載入同一個模組。
 
